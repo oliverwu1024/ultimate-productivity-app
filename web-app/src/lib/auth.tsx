@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router'
-import i18n, { LOCALES } from './i18n'
+import i18n, { LOCALES, setLanguage, type LocaleTag } from './i18n'
 import { api, auth } from './api'
 import { keys } from './queries'
 import type { AuthResponse, User } from './types'
@@ -11,7 +11,7 @@ import type { AuthResponse, User } from './types'
 export function adoptLanguage(user: User) {
   const tag = user.preferences?.app_language
   if (typeof tag === 'string' && LOCALES.some((l) => l.tag === tag) && tag !== i18n.language) {
-    void i18n.changeLanguage(tag)
+    void setLanguage(tag as LocaleTag)
   }
 }
 

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { LogOut, Menu, X } from 'lucide-react'
@@ -53,7 +53,8 @@ function useCollapsed(deps: unknown[]) {
   return { headerRef, logoRef, measureRef, collapsed }
 }
 
-export function AppShell() {
+/** `fallback` shows inside the shell (header stays put) while a page chunk loads. */
+export function AppShell({ fallback = null }: { fallback?: ReactNode }) {
   const { t, i18n } = useTranslation()
   const { data: me } = useMe()
   const logout = useLogout()
@@ -162,7 +163,9 @@ export function AppShell() {
           )}
         </header>
         <VerifyBanner />
-        <Outlet />
+        <Suspense fallback={fallback}>
+          <Outlet />
+        </Suspense>
       </div>
     </div>
   )

@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { Moon, Sun } from 'lucide-react'
 import { useTheme } from '@/lib/theme'
-import { LOCALES } from '@/lib/i18n'
+import { LOCALES, setLanguage, type LocaleTag } from '@/lib/i18n'
 import { syncLanguage } from '@/lib/auth'
 
 export function LanguageSelect() {
@@ -13,7 +13,7 @@ export function LanguageSelect() {
         id="lang"
         value={i18n.language}
         onChange={(e) => {
-          void i18n.changeLanguage(e.target.value)
+          void setLanguage(e.target.value as LocaleTag)
           void syncLanguage(e.target.value)
         }}
         className="h-11.5 w-28 rounded-full border border-line bg-card px-4 text-sm font-semibold text-text"
