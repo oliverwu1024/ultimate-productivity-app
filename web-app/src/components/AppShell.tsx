@@ -25,9 +25,9 @@ export function AppShell() {
   const nav = me?.is_admin ? [...NAV, { to: '/admin', key: 'nav.admin' } as const] : NAV
 
   return (
-    <div className="min-h-screen bg-bg text-text">
+    <div className="min-h-screen bg-bg text-text print:bg-white">
       <div className="mx-auto flex max-w-[1320px] flex-col gap-6 px-4 pt-6 pb-12 sm:px-8">
-        <header className="flex flex-wrap items-center gap-x-6 gap-y-3">
+        <header className="flex flex-wrap items-center gap-x-6 gap-y-3 print:hidden">
           <Logo />
           <nav
             aria-label="Main"

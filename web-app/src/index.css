@@ -54,6 +54,17 @@
   color-scheme: dark;
 }
 
+/* Paper is light: print always uses the light palette, whatever the theme. */
+@media print {
+  .dark {
+    --bg: #fff4e6; --card: #ffffff; --line: #f0e2cc; --text: #1a1238; --muted: #4a4170;
+    --brand: #2a1b6e; --danger: #d9474c; --hero: #2a1b6e; --coach: #a8c5e8; --done: #8a84a3;
+    --nav-on: #2a1b6e; --on-nav-on: #fff4e6; --tint-1: #fff4e6; --tint-2: #fde3e4; --tint-3: #e6e0ff;
+    color-scheme: light;
+  }
+  body { background: #fff; }
+}
+
 @theme inline {
   --color-bg: var(--bg);
   --color-card: var(--card);
