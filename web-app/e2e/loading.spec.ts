@@ -21,7 +21,7 @@ test('a page chunk missing after a deploy reloads once and recovers', async ({ s
   await mockApi(page, { 'GET /*': () => [] })
   let failed = false
   // First request for the Sleep page module 404s, as if a deploy removed it.
-  await page.route(/\/src\/pages\/sleep\/Sleep\.tsx/, async (route) => {
+  await page.route(/\/assets\/Sleep-[\w-]+\.js$/, async (route) => {
     if (!failed) {
       failed = true
       return route.fulfill({ status: 404, body: '' })
