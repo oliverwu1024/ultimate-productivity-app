@@ -31,11 +31,6 @@ export function SleepSounds({ record }: { record: SleepRecord }) {
   const count = (type: string) => events.filter((e) => e.event_type === type).length
   const anyClips = events.some((e) => e.has_clip)
 
-  const nextClipAfter = (id: string) => {
-    const i = events.findIndex((e) => e.id === id)
-    return events.slice(i + 1).find((e) => e.has_clip)?.id ?? null
-  }
-
   return (
     <Tile className="flex flex-col gap-4 border border-line bg-card">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
@@ -57,7 +52,6 @@ export function SleepSounds({ record }: { record: SleepRecord }) {
             event={e}
             open={playing === e.id}
             onToggle={() => setPlaying((p) => (p === e.id ? null : e.id))}
-            onEnded={() => setPlaying(nextClipAfter(e.id))}
           />
         ))}
       </ul>
@@ -65,7 +59,7 @@ export function SleepSounds({ record }: { record: SleepRecord }) {
   )
 }
 
-function EventRow({ event, open, onToggle, onEnded }: { event: SleepAudioEvent; open: boolean; onToggle: () => void; onEnded: () => void }) {
+function EventRow({ event, open, onToggle }: { event: SleepAudioEvent; open: boolean; onToggle: () => void }) {
   const { t } = useTranslation()
   const color = EVENT_COLOR[event.event_type] ?? EVENT_COLOR.snore
   return (
@@ -89,18 +83,20 @@ function EventRow({ event, open, onToggle, onEnded }: { event: SleepAudioEvent; 
           <span className="text-xs text-muted italic">{t('slp.no_clip')}</span>
         )}
       </button>
-      {open && event.has_clip && <Player event={event} onEnded={onEnded} />}
+      {open && event.has_clip && <Player event={event} />}
     </li>
   )
 }
 
-function Player({ event, onEnded }: { event: SleepAudioEvent; onEnded: () => void }) {
+function Player({ event }: { event: SleepAudioEvent }) {
   const { t } = useTranslation()
   const remove = useDeleteClip()
   const [src, setSrc] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [confirm, setConfirm] = useState(false)
 
+  // No onEnded on <audio>: a finished clip stays open (replayable) and the
+  // next clip doesn't auto-play.
   // Bytes come through the authenticated proxy and play from a blob: URL
   // (the dashboard CSP must allow media-src blob:).
   useEffect(() => {
@@ -123,7 +119,7 @@ function Player({ event, onEnded }: { event: SleepAudioEvent; onEnded: () => voi
       {error ? (
         <p className="text-sm text-danger">{error}</p>
       ) : src ? (
-        <audio src={src} controls autoPlay onEnded={onEnded} className="h-10 w-full" />
+        <audio src={src} controls autoPlay className="h-10 w-full" />
       ) : (
         <p className="py-2 text-sm text-muted">{t('slp.loading_clip')}</p>
       )}

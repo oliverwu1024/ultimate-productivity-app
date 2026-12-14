@@ -98,6 +98,19 @@ fun LazyListScope.sleepAlarmsSection(
         }
     }
 
+    // On-device library of photo-mission reference photos (take / upload /
+    // delete), independent of any single alarm. Sits above the alarm list
+    // so it stays reachable without scrolling past every alarm.
+    item(key = "alarms-mission-photos") {
+        TextButton(
+            onClick = onOpenMissionPhotos,
+            modifier = Modifier.padding(horizontal = 8.dp),
+        ) {
+            Icon(Icons.Default.PhotoLibrary, contentDescription = null)
+            Text("  " + stringResource(R.string.mission_photos_title))
+        }
+    }
+
     if (alarms.isEmpty()) {
         item(key = "alarms-empty") {
             Card(
@@ -146,18 +159,6 @@ fun LazyListScope.sleepAlarmsSection(
         // v2.13.19 — Bottom "Add alarm" OutlinedButton removed; the floating
         // + on the Scaffold covers the action and stays in reach regardless
         // of scroll position.
-    }
-
-    // On-device library of photo-mission reference photos (take / upload /
-    // delete), independent of any single alarm.
-    item(key = "alarms-mission-photos") {
-        TextButton(
-            onClick = onOpenMissionPhotos,
-            modifier = Modifier.padding(horizontal = 8.dp),
-        ) {
-            Icon(Icons.Default.PhotoLibrary, contentDescription = null)
-            Text("  " + stringResource(R.string.mission_photos_title))
-        }
     }
 
     // OEM battery-killer guidance — only for manufacturers known to over-kill
