@@ -1198,8 +1198,8 @@ private fun RecordDetailSection(
  *   - `playingId`: which event is currently expanded with a player
  *   - `mediaPlayer`: single MediaPlayer instance reused across rows
  *
- * Auto-advance: when the active clip's MediaPlayer fires onCompletion, we
- * walk to the next event in the list with `hasClip = true` and switch.
+ * No auto-advance: when the active clip's MediaPlayer fires onCompletion,
+ * the row collapses. The user taps another row to play it.
  */
 private const val MAX_SANE_AUDIO_EVENT_MS = 24L * 60L * 60L * 1000L
 
@@ -1247,9 +1247,8 @@ private fun SleepAudioEventGroup(
                 isExpanded = playingId == e.id,
                 onToggle = { playingId = if (playingId == e.id) null else e.id },
                 onCompleted = {
-                    // Walk to the next event with a clip (or stop).
-                    val next = events.drop(index + 1).firstOrNull { it.hasClip }
-                    playingId = next?.id
+                    // Collapse when the clip ends; don't advance to the next one.
+                    if (playingId == e.id) playingId = null
                 },
                 onFetchUrl = { onFetchClipUrl(e.id) },
                 onConfirmDelete = {
