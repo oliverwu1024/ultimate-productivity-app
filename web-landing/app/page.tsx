@@ -53,6 +53,7 @@ function ThemeToggle() {
   const [theme, setTheme] = useState<Theme>("system");
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- static export: storage/URL are only readable after hydration
     setTheme(readStoredTheme());
   }, []);
 
