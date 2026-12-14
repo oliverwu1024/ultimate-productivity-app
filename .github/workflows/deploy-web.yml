@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     paths:
-      - 'web-dashboard/**'
+      - 'web-app/**'
       - '.github/workflows/deploy-web.yml'
   workflow_dispatch:
 
@@ -25,43 +25,26 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: web-dashboard
+        working-directory: web-app
     steps:
       # Pin actions to commit SHAs to defend against tag-hijack supply-chain
-      # attacks against this workflow's deploy IAM role. dtolnay/rust-toolchain
-      # has no versioned tags — pin to a branch-tip SHA and bump on review.
+      # attacks against this workflow's deploy IAM role.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
-        with:
-          targets: wasm32-unknown-unknown
-
-      - name: Cache cargo registry + target
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            web-dashboard/target
-          key: web-dashboard-${{ runner.os }}-cargo-${{ hashFiles('web-dashboard/Cargo.lock') }}
-          restore-keys: |
-            web-dashboard-${{ runner.os }}-cargo-
-
-      - name: Install Trunk
-        run: cargo install --locked --version 0.21.14 trunk
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '20'
           cache: 'npm'
-          cache-dependency-path: web-dashboard/package-lock.json
+          cache-dependency-path: web-app/package-lock.json
 
       - run: npm ci
 
-      - name: Build (release, prod API)
+      # React rewrite (web-app/). The Leptos web-dashboard/ source stays in
+      # the repo for one release as the rollback path: revert this file.
+      - name: Build (prod API)
         env:
-          API_BASE_URL: https://api.ultiqapp.com
-        run: trunk build --release
+          VITE_API_BASE_URL: https://api.ultiqapp.com
+        run: npm run build
 
       - name: Configure AWS credentials (OIDC)
         uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
