@@ -1,5 +1,5 @@
 use axum::async_trait;
-use axum::extract::{FromRequestParts, Path, State};
+use axum::extract::{FromRequestParts, Path, Query, State};
 use axum::http::request::Parts;
 use axum::http::StatusCode;
 use axum::routing::{get, post};
@@ -24,6 +24,9 @@ pub fn router() -> Router<AppState> {
         .route("/admin/test-push", post(admin_test_push))
         .route("/admin/users/:id/revoke-tokens", post(admin_revoke_tokens))
         .route("/admin/users/:id/disable-2fa", post(admin_disable_2fa))
+        .route("/admin/users/:id/suspend", post(admin_suspend))
+        .route("/admin/users/:id/unsuspend", post(admin_unsuspend))
+        .route("/admin/users/:id/delete", post(admin_delete_user))
         // §v2.16.2 — One-off diagnostic for the stuck sleep-audio upload bug.
         // Returns the queries we'd otherwise run via psql, given that the
         // production RDS is private-VPC. To be removed once the root cause
@@ -186,13 +189,116 @@ async fn admin_stats(
     }))
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, sqlx::FromRow)]
 pub struct AdminUserEntry {
     pub id: Uuid,
     pub email: String,
     pub created_at: DateTime<Utc>,
     pub is_admin: bool,
+    pub is_pro: bool,
+    pub email_verified: bool,
+    pub last_seen_at: Option<DateTime<Utc>>,
+    /// 'android' | 'web' — client of the most recent authenticated request.
+    pub last_client: Option<String>,
+    pub app_version: Option<String>,
+    /// 'play' | 'apk' | 'other'; None = Android build too old to report it.
+    pub install_source: Option<String>,
+    pub suspended: bool,
+    /// Tracked events (sleep, focus, checklist, calendar, coach, alarms)
+    /// in the last 30 days.
+    pub events_30d: i64,
 }
+
+#[derive(Debug, Serialize)]
+pub struct AdminUserPage {
+    pub users: Vec<AdminUserEntry>,
+    pub total: i64,
+    pub page: i64,
+    pub page_size: i64,
+}
+
+#[derive(Debug, Default, Deserialize)]
+pub struct UserListParams {
+    /// 1-based.
+    pub page: Option<i64>,
+    pub page_size: Option<i64>,
+    /// Case-insensitive substring of the email.
+    pub q: Option<String>,
+    /// newest (default) | oldest | last_seen | active
+    pub sort: Option<String>,
+    /// android | web
+    pub client: Option<String>,
+    /// play | apk | other | unknown
+    pub install: Option<String>,
+    /// active | suspended
+    pub status: Option<String>,
+    /// Only users not seen for 30+ days (or never).
+    pub inactive: Option<bool>,
+}
+
+const DEFAULT_PAGE_SIZE: i64 = 50;
+const MAX_PAGE_SIZE: i64 = 100;
+
+/// Escape `%`, `_` and `\` so a search for "a_b" doesn't act as a wildcard.
+fn escape_like(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for c in s.chars() {
+        if matches!(c, '%' | '_' | '\\') {
+            out.push('\\');
+        }
+        out.push(c);
+    }
+    out
+}
+
+fn push_user_filters(qb: &mut sqlx::QueryBuilder<sqlx::Postgres>, p: &UserListParams) {
+    qb.push(" WHERE TRUE");
+    if let Some(q) = p.q.as_deref().map(str::trim).filter(|q| !q.is_empty()) {
+        qb.push(" AND u.email ILIKE ")
+            .push_bind(format!("%{}%", escape_like(&q.to_lowercase())));
+    }
+    if let Some(c @ ("android" | "web")) = p.client.as_deref() {
+        qb.push(" AND u.last_client = ").push_bind(c.to_string());
+    }
+    match p.install.as_deref() {
+        Some(i @ ("play" | "apk" | "other")) => {
+            qb.push(" AND u.install_source = ").push_bind(i.to_string());
+        }
+        Some("unknown") => {
+            qb.push(" AND u.install_source IS NULL");
+        }
+        _ => {}
+    }
+    match p.status.as_deref() {
+        Some("active") => {
+            qb.push(" AND u.suspended_at IS NULL");
+        }
+        Some("suspended") => {
+            qb.push(" AND u.suspended_at IS NOT NULL");
+        }
+        _ => {}
+    }
+    if p.inactive == Some(true) {
+        qb.push(" AND (u.last_seen_at IS NULL OR u.last_seen_at < NOW() - INTERVAL '30 days')");
+    }
+}
+
+/// Per-user count of tracked events in the last 30 days, as a LATERAL
+/// subquery on `u`. Each branch hits a `user_id`-leading index.
+const EVENTS_30D_LATERAL: &str = "
+    LEFT JOIN LATERAL (
+        SELECT (
+            (SELECT COUNT(*) FROM sleep_records s WHERE s.user_id = u.id AND s.actual_wake_time >= NOW() - INTERVAL '30 days')
+          + (SELECT COUNT(*) FROM productivity_sessions p WHERE p.user_id = u.id AND p.started_at >= NOW() - INTERVAL '30 days')
+          + (SELECT COUNT(*) FROM checklist_items c WHERE c.user_id = u.id AND c.completed_at >= NOW() - INTERVAL '30 days')
+          + (SELECT COUNT(*) FROM checklist_completions cc JOIN checklist_items ci ON ci.id = cc.item_id
+                WHERE ci.user_id = u.id AND cc.completed_at >= NOW() - INTERVAL '30 days')
+          + (SELECT COUNT(*) FROM calendar_events e WHERE e.user_id = u.id AND e.created_at >= NOW() - INTERVAL '30 days')
+          + (SELECT COUNT(*) FROM ai_messages m JOIN ai_conversations ac ON ac.id = m.conversation_id
+                WHERE ac.user_id = u.id AND m.role = 'user' AND m.created_at >= NOW() - INTERVAL '30 days')
+          + (SELECT COUNT(*) FROM alarm_events a WHERE a.user_id = u.id AND a.fired_at >= NOW() - INTERVAL '30 days')
+        )::BIGINT AS n
+    ) act ON TRUE";
 
 // ── §9.8 — Test push ─────────────────────────────────────────────────────
 
@@ -332,6 +438,62 @@ pub struct AdminUserSummary {
     /// Latest timestamp across activity tables. None = signed up but never
     /// did anything tracked.
     pub last_activity_at: Option<DateTime<Utc>>,
+    pub last_seen_at: Option<DateTime<Utc>>,
+    pub last_client: Option<String>,
+    pub app_version: Option<String>,
+    pub install_source: Option<String>,
+    pub device_model: Option<String>,
+    pub os_version: Option<String>,
+    pub suspended_at: Option<DateTime<Utc>>,
+    pub suspended_reason: Option<String>,
+    /// Last 30 days, oldest first, bucketed by the user's own timezone.
+    pub daily_activity: Vec<DailyActivity>,
+    /// Newest first. Kind + time only — never the content of anything.
+    pub recent_activity: Vec<ActivityEvent>,
+}
+
+#[derive(Debug, Serialize, sqlx::FromRow)]
+pub struct DailyActivity {
+    pub date: NaiveDate,
+    pub sleep: i64,
+    pub focus: i64,
+    pub checklist: i64,
+    pub calendar: i64,
+    pub coach: i64,
+    pub alarms: i64,
+}
+
+#[derive(Debug, Serialize, sqlx::FromRow)]
+pub struct ActivityEvent {
+    /// sleep | focus | checklist | calendar | coach | alarm
+    pub kind: String,
+    pub at: DateTime<Utc>,
+}
+
+const RECENT_ACTIVITY_LIMIT: i64 = 25;
+
+/// Every tracked event for `$1` as (kind, ts), with `{since}` substituted
+/// into each branch's time filter. Event time per kind: sleep = wake time,
+/// focus = start, checklist = completion (incl. recurring completions),
+/// calendar = created, coach = a message the user sent, alarm = fired.
+fn activity_union(since: &str, per_branch_limit: Option<i64>) -> String {
+    let tail = per_branch_limit
+        .map(|n| format!(" ORDER BY 2 DESC LIMIT {n}"))
+        .unwrap_or_default();
+    let branches = [
+        "SELECT 'sleep' AS kind, actual_wake_time AS ts FROM sleep_records WHERE user_id = $1 AND actual_wake_time >= {since}".to_string(),
+        "SELECT 'focus', started_at FROM productivity_sessions WHERE user_id = $1 AND started_at >= {since}".to_string(),
+        "SELECT 'checklist', completed_at FROM checklist_items WHERE user_id = $1 AND completed_at >= {since}".to_string(),
+        "SELECT 'checklist', cc.completed_at FROM checklist_completions cc JOIN checklist_items ci ON ci.id = cc.item_id WHERE ci.user_id = $1 AND cc.completed_at >= {since}".to_string(),
+        "SELECT 'calendar', created_at FROM calendar_events WHERE user_id = $1 AND created_at >= {since}".to_string(),
+        "SELECT 'coach', m.created_at FROM ai_messages m JOIN ai_conversations c ON c.id = m.conversation_id WHERE c.user_id = $1 AND m.role = 'user' AND m.created_at >= {since}".to_string(),
+        "SELECT 'alarm', fired_at FROM alarm_events WHERE user_id = $1 AND fired_at >= {since}".to_string(),
+    ];
+    branches
+        .iter()
+        .map(|b| format!("({}{})", b.replace("{since}", since), tail))
+        .collect::<Vec<_>>()
+        .join(" UNION ALL ")
 }
 
 async fn admin_user_summary(
@@ -358,6 +520,67 @@ async fn admin_user_summary(
     .await?;
     let (email, created_at, is_admin, is_pro, email_verified, timezone) =
         user.ok_or_else(|| AppError::new(StatusCode::NOT_FOUND, "User not found"))?;
+
+    #[allow(clippy::type_complexity)]
+    let client: (
+        Option<DateTime<Utc>>,
+        Option<String>,
+        Option<String>,
+        Option<String>,
+        Option<String>,
+        Option<String>,
+        Option<DateTime<Utc>>,
+        Option<String>,
+    ) = sqlx::query_as(
+        "SELECT last_seen_at, last_client, app_version, install_source, device_model,
+                os_version, suspended_at, suspended_reason
+           FROM users WHERE id = $1",
+    )
+    .bind(target_id)
+    .fetch_one(&state.pool)
+    .await?;
+
+    // Validated through chrono-tz so a junk stored string can't make
+    // Postgres error on AT TIME ZONE; unknown zones fall back to UTC.
+    let tz_name = crate::tz::parse_tz(&timezone).name().to_string();
+    let daily_sql = format!(
+        "WITH ev AS ({union}),
+              days AS (
+                SELECT generate_series(
+                    (NOW() AT TIME ZONE $2)::DATE - 29,
+                    (NOW() AT TIME ZONE $2)::DATE,
+                    '1 day'::INTERVAL
+                )::DATE AS date
+              )
+         SELECT d.date,
+                COUNT(*) FILTER (WHERE ev.kind = 'sleep')::BIGINT     AS sleep,
+                COUNT(*) FILTER (WHERE ev.kind = 'focus')::BIGINT     AS focus,
+                COUNT(*) FILTER (WHERE ev.kind = 'checklist')::BIGINT AS checklist,
+                COUNT(*) FILTER (WHERE ev.kind = 'calendar')::BIGINT  AS calendar,
+                COUNT(*) FILTER (WHERE ev.kind = 'coach')::BIGINT     AS coach,
+                COUNT(*) FILTER (WHERE ev.kind = 'alarm')::BIGINT     AS alarms
+           FROM days d
+           LEFT JOIN ev ON (ev.ts AT TIME ZONE $2)::DATE = d.date
+          GROUP BY d.date
+          ORDER BY d.date",
+        union = activity_union("NOW() - INTERVAL '31 days'", None),
+    );
+    // Both SQL strings are assembled only from compile-time constants
+    // (activity_union + RECENT_ACTIVITY_LIMIT); user input goes through binds.
+    let daily_activity: Vec<DailyActivity> = sqlx::query_as(sqlx::AssertSqlSafe(daily_sql))
+        .bind(target_id)
+        .bind(&tz_name)
+        .fetch_all(&state.pool)
+        .await?;
+
+    let recent_sql = format!(
+        "SELECT kind, ts AS at FROM ({union}) ev ORDER BY ts DESC LIMIT {RECENT_ACTIVITY_LIMIT}",
+        union = activity_union("'-infinity'::TIMESTAMPTZ", Some(RECENT_ACTIVITY_LIMIT)),
+    );
+    let recent_activity: Vec<ActivityEvent> = sqlx::query_as(sqlx::AssertSqlSafe(recent_sql))
+        .bind(target_id)
+        .fetch_all(&state.pool)
+        .await?;
 
     let counts: (i64, i64, i64, i64, i64) = sqlx::query_as(
         "SELECT
@@ -421,6 +644,16 @@ async fn admin_user_summary(
         ai_output_tokens_total: out,
         ai_estimated_cost_usd: estimate_bedrock_cost(inp, out, cache_read, cache_write),
         last_activity_at,
+        last_seen_at: client.0,
+        last_client: client.1,
+        app_version: client.2,
+        install_source: client.3,
+        device_model: client.4,
+        os_version: client.5,
+        suspended_at: client.6,
+        suspended_reason: client.7,
+        daily_activity,
+        recent_activity,
     }))
 }
 
@@ -434,6 +667,26 @@ pub struct AdminMetrics {
     pub ai_requests_7d: i64,
     pub ai_estimated_cost_7d_usd: f64,
     pub top_ai_users_7d: Vec<TopAiUser>,
+    /// Android users seen in the last 30 days, by install source.
+    pub installs_30d: InstallBreakdown,
+    /// Android users seen in the last 30 days, by app version (top 10).
+    pub versions_30d: Vec<VersionCount>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct InstallBreakdown {
+    pub play: i64,
+    pub apk: i64,
+    pub other: i64,
+    /// Build too old to report its install source.
+    pub unknown: i64,
+}
+
+#[derive(Debug, Serialize, sqlx::FromRow)]
+pub struct VersionCount {
+    /// None = build too old to report its version.
+    pub version: Option<String>,
+    pub users: i64,
 }
 
 #[derive(Debug, Serialize)]
@@ -444,6 +697,7 @@ pub struct UserCounts {
     pub admin: i64,
     pub signups_24h: i64,
     pub signups_7d: i64,
+    pub suspended: i64,
 }
 
 #[derive(Debug, Serialize)]
@@ -475,9 +729,10 @@ async fn admin_metrics(
     )
     .await;
 
-    let user_counts: (i64, i64, i64, i64, i64, i64) = sqlx::query_as(
+    let user_counts: (i64, i64, i64, i64, i64, i64, i64) = sqlx::query_as(
         "SELECT
             COUNT(*)::BIGINT,
+            COUNT(*) FILTER (WHERE suspended_at IS NOT NULL)::BIGINT,
             COUNT(*) FILTER (WHERE email_verified)::BIGINT,
             COUNT(*) FILTER (WHERE is_pro)::BIGINT,
             COUNT(*) FILTER (WHERE is_admin)::BIGINT,
@@ -557,14 +812,37 @@ async fn admin_metrics(
         })
         .collect();
 
+    let installs: (i64, i64, i64, i64) = sqlx::query_as(
+        "SELECT
+            COUNT(*) FILTER (WHERE install_source = 'play')::BIGINT,
+            COUNT(*) FILTER (WHERE install_source = 'apk')::BIGINT,
+            COUNT(*) FILTER (WHERE install_source = 'other')::BIGINT,
+            COUNT(*) FILTER (WHERE install_source IS NULL)::BIGINT
+         FROM users
+         WHERE last_client = 'android' AND last_seen_at >= NOW() - INTERVAL '30 days'",
+    )
+    .fetch_one(&state.pool)
+    .await?;
+    let versions_30d: Vec<VersionCount> = sqlx::query_as(
+        "SELECT app_version AS version, COUNT(*)::BIGINT AS users
+         FROM users
+         WHERE last_client = 'android' AND last_seen_at >= NOW() - INTERVAL '30 days'
+         GROUP BY app_version
+         ORDER BY users DESC, app_version DESC NULLS LAST
+         LIMIT 10",
+    )
+    .fetch_all(&state.pool)
+    .await?;
+
     Ok(Json(AdminMetrics {
         user_counts: UserCounts {
             total: user_counts.0,
-            verified: user_counts.1,
-            pro: user_counts.2,
-            admin: user_counts.3,
-            signups_24h: user_counts.4,
-            signups_7d: user_counts.5,
+            suspended: user_counts.1,
+            verified: user_counts.2,
+            pro: user_counts.3,
+            admin: user_counts.4,
+            signups_24h: user_counts.5,
+            signups_7d: user_counts.6,
         },
         active_users: ActiveUsers {
             dau: active.0,
@@ -575,6 +853,13 @@ async fn admin_metrics(
         ai_requests_7d: ai_7d.0,
         ai_estimated_cost_7d_usd: ai_cost_7d,
         top_ai_users_7d,
+        installs_30d: InstallBreakdown {
+            play: installs.0,
+            apk: installs.1,
+            other: installs.2,
+            unknown: installs.3,
+        },
+        versions_30d,
     }))
 }
 
@@ -596,7 +881,8 @@ fn estimate_bedrock_cost(input: i64, output: i64, cache_read: i64, cache_write: 
 async fn admin_users(
     State(state): State<AppState>,
     admin: AdminUser,
-) -> Result<Json<Vec<AdminUserEntry>>, AppError> {
+    Query(params): Query<UserListParams>,
+) -> Result<Json<AdminUserPage>, AppError> {
     record_admin_action(
         &state.pool,
         admin.id,
@@ -607,23 +893,183 @@ async fn admin_users(
     )
     .await;
 
-    let rows: Vec<(Uuid, String, DateTime<Utc>, bool)> = sqlx::query_as(
-        "SELECT id, email, created_at, is_admin FROM users ORDER BY created_at DESC",
+    let page_size = params
+        .page_size
+        .unwrap_or(DEFAULT_PAGE_SIZE)
+        .clamp(1, MAX_PAGE_SIZE);
+    let page = params.page.unwrap_or(1).max(1);
+
+    let mut count_qb = sqlx::QueryBuilder::new("SELECT COUNT(*)::BIGINT FROM users u");
+    push_user_filters(&mut count_qb, &params);
+    let total: i64 = count_qb.build_query_scalar().fetch_one(&state.pool).await?;
+
+    let mut qb = sqlx::QueryBuilder::new(
+        "SELECT u.id, u.email, u.created_at, u.is_admin, u.is_pro, u.email_verified,
+                u.last_seen_at, u.last_client, u.app_version, u.install_source,
+                (u.suspended_at IS NOT NULL) AS suspended,
+                act.n AS events_30d
+           FROM users u",
+    );
+    qb.push(EVENTS_30D_LATERAL);
+    push_user_filters(&mut qb, &params);
+    qb.push(match params.sort.as_deref() {
+        Some("oldest") => " ORDER BY u.created_at ASC, u.id",
+        Some("last_seen") => " ORDER BY u.last_seen_at DESC NULLS LAST, u.id",
+        Some("active") => " ORDER BY act.n DESC, u.last_seen_at DESC NULLS LAST, u.id",
+        _ => " ORDER BY u.created_at DESC, u.id",
+    });
+    qb.push(" LIMIT ")
+        .push_bind(page_size)
+        .push(" OFFSET ")
+        .push_bind((page - 1) * page_size);
+    let users: Vec<AdminUserEntry> = qb.build_query_as().fetch_all(&state.pool).await?;
+
+    Ok(Json(AdminUserPage {
+        users,
+        total,
+        page,
+        page_size,
+    }))
+}
+
+// ── Suspend / unsuspend / delete ───────────────────────────────────────
+
+/// Admin accounts (including the caller) can't be suspended or deleted from
+/// the dashboard — demote first via SQL if that's ever truly needed.
+async fn ensure_targetable(
+    pool: &PgPool,
+    admin: &AdminUser,
+    target_id: Uuid,
+) -> Result<String, AppError> {
+    if target_id == admin.id {
+        return Err(AppError::new(
+            StatusCode::BAD_REQUEST,
+            "You can't do this to your own account",
+        ));
+    }
+    let row: Option<(String, bool)> =
+        sqlx::query_as("SELECT email, is_admin FROM users WHERE id = $1")
+            .bind(target_id)
+            .fetch_optional(pool)
+            .await?;
+    match row {
+        None => Err(AppError::new(StatusCode::NOT_FOUND, "User not found")),
+        Some((_, true)) => Err(AppError::new(
+            StatusCode::FORBIDDEN,
+            "Admin accounts can't be changed here",
+        )),
+        Some((email, false)) => Ok(email),
+    }
+}
+
+#[derive(Debug, Default, Deserialize)]
+pub struct SuspendRequest {
+    pub reason: Option<String>,
+}
+
+/// Block the account: every authenticated route and login answer 403, and
+/// bumping token_version drops existing sessions right away. Push tokens are
+/// removed so scheduled notifications stop too; the app re-registers its
+/// token on the next login after an unsuspend.
+async fn admin_suspend(
+    State(state): State<AppState>,
+    admin: AdminUser,
+    Path(target_id): Path<Uuid>,
+    body: Option<Json<SuspendRequest>>,
+) -> Result<StatusCode, AppError> {
+    ensure_targetable(&state.pool, &admin, target_id).await?;
+    let reason = body
+        .and_then(|Json(b)| b.reason)
+        .map(|r| r.trim().chars().take(500).collect::<String>())
+        .filter(|r| !r.is_empty());
+    let mut tx = state.pool.begin().await?;
+    sqlx::query(
+        "UPDATE users
+            SET suspended_at = COALESCE(suspended_at, NOW()),
+                suspended_reason = $2,
+                token_version = token_version + 1
+          WHERE id = $1",
     )
-    .fetch_all(&state.pool)
+    .bind(target_id)
+    .bind(&reason)
+    .execute(&mut *tx)
     .await?;
+    sqlx::query("DELETE FROM device_tokens WHERE user_id = $1")
+        .bind(target_id)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    record_admin_action(
+        &state.pool,
+        admin.id,
+        "POST /admin/users/:id/suspend",
+        Some(target_id),
+        reason.as_ref().map(|r| serde_json::json!({ "reason": r })),
+        admin.ip.as_deref(),
+    )
+    .await;
+    Ok(StatusCode::NO_CONTENT)
+}
 
-    let users = rows
-        .into_iter()
-        .map(|(id, email, created_at, is_admin)| AdminUserEntry {
-            id,
-            email,
-            created_at,
-            is_admin,
-        })
-        .collect();
+async fn admin_unsuspend(
+    State(state): State<AppState>,
+    admin: AdminUser,
+    Path(target_id): Path<Uuid>,
+) -> Result<StatusCode, AppError> {
+    ensure_targetable(&state.pool, &admin, target_id).await?;
+    sqlx::query("UPDATE users SET suspended_at = NULL, suspended_reason = NULL WHERE id = $1")
+        .bind(target_id)
+        .execute(&state.pool)
+        .await?;
+    record_admin_action(
+        &state.pool,
+        admin.id,
+        "POST /admin/users/:id/unsuspend",
+        Some(target_id),
+        None,
+        admin.ip.as_deref(),
+    )
+    .await;
+    Ok(StatusCode::NO_CONTENT)
+}
 
-    Ok(Json(users))
+#[derive(Debug, Deserialize)]
+pub struct DeleteUserRequest {
+    /// Must equal the target's email — a typed confirmation so a mis-click
+    /// on the wrong row can't delete anyone.
+    pub confirm_email: String,
+}
+
+/// Permanently delete an account and all its data, including sleep-audio
+/// clips in S3 — the same path as the user deleting their own account.
+async fn admin_delete_user(
+    State(state): State<AppState>,
+    admin: AdminUser,
+    Path(target_id): Path<Uuid>,
+    Json(input): Json<DeleteUserRequest>,
+) -> Result<StatusCode, AppError> {
+    let email = ensure_targetable(&state.pool, &admin, target_id).await?;
+    if input.confirm_email.trim().to_lowercase() != email.to_lowercase() {
+        return Err(AppError::new(
+            StatusCode::BAD_REQUEST,
+            "Typed email doesn't match this account",
+        ));
+    }
+    // Logged before the delete: target_user_id is ON DELETE SET NULL, so the
+    // id is also kept in the payload for the record.
+    record_admin_action(
+        &state.pool,
+        admin.id,
+        "POST /admin/users/:id/delete",
+        Some(target_id),
+        Some(serde_json::json!({ "deleted_user_id": target_id })),
+        admin.ip.as_deref(),
+    )
+    .await;
+    if !crate::routes::auth::delete_user_and_clips(&state, target_id).await? {
+        return Err(AppError::new(StatusCode::NOT_FOUND, "User not found"));
+    }
+    Ok(StatusCode::NO_CONTENT)
 }
 
 // §v2.16.2 — Stuck sleep-audio upload diagnostic.
@@ -1016,4 +1462,23 @@ async fn admin_sleep_dedup(
         groups,
         totals,
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn like_wildcards_are_escaped() {
+        assert_eq!(escape_like("a_b%c\\d"), "a\\_b\\%c\\\\d");
+        assert_eq!(escape_like("plain@x.com"), "plain@x.com");
+    }
+
+    #[test]
+    fn activity_union_substitutes_since_and_limits_each_branch() {
+        let sql = activity_union("NOW()", Some(5));
+        assert!(!sql.contains("{since}"));
+        assert_eq!(sql.matches("LIMIT 5").count(), 7);
+        assert_eq!(sql.matches("UNION ALL").count(), 6);
+    }
 }

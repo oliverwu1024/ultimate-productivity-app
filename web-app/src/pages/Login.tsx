@@ -26,7 +26,7 @@ export function Login() {
       await login(email, password)
       navigate(from === '/login' ? '/' : from, { replace: true })
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : String(err))
+      setError(err instanceof ApiError ? (err.status === 403 ? t('auth.account_suspended') : err.message) : String(err))
       setSubmitting(false)
     }
   }

@@ -29,6 +29,11 @@
   --tint-1: #fff4e6;
   --tint-2: #fde3e4;
   --tint-3: #e6e0ff;
+  /* Admin activity chart: categorical slots 1-6 (dataviz reference palette,
+     validated on --bg in both themes). Light slots 2-5 sit under 3:1, so the
+     chart ships a table view. */
+  --act-sleep: #257de0; --act-focus: #f47230; --act-checklist: #00b894;
+  --act-calendar: #f2a600; --act-coach: #ee7fac; --act-alarms: #008a17;
   color-scheme: light;
 }
 
@@ -51,6 +56,8 @@
   --tint-1: #251b55;
   --tint-2: #3a1f3e;
   --tint-3: #2e2566;
+  --act-sleep: #338ced; --act-focus: #e76624; --act-checklist: #00a888;
+  --act-calendar: #d28e05; --act-coach: #e24d8b; --act-alarms: #0aac23;
   color-scheme: dark;
 }
 
