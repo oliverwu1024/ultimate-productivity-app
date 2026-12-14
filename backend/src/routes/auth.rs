@@ -845,10 +845,40 @@ fn create_token(user_id: &Uuid, token_version: i32, jwt_secret: &str) -> Result<
         tv: token_version,
     };
 
-    encode(
-        &Header::new(Algorithm::HS256),
-        &claims,
-        &EncodingKey::from_secret(jwt_secret.as_bytes()),
-    )
-    .map_err(|_| AppError::new(StatusCode::INTERNAL_SERVER_ERROR, "Failed to create token"))
+    // jsonwebtoken 12: from_secret is fallible (rejects an empty secret).
+    let key = EncodingKey::from_secret(jwt_secret.as_bytes())
+        .map_err(|_| AppError::new(StatusCode::INTERNAL_SERVER_ERROR, "Failed to create token"))?;
+    encode(&Header::new(Algorithm::HS256), &claims, &key)
+        .map_err(|_| AppError::new(StatusCode::INTERNAL_SERVER_ERROR, "Failed to create token"))
+}
+
+#[cfg(test)]
+mod jwt_tests {
+    //! Guards the jsonwebtoken upgrade path: a token we issue must validate
+    //! with the middleware's validator, and the crypto provider must be
+    //! selected from crate features (a missing one panics at runtime).
+    use super::*;
+    use crate::middleware::auth::{jwt_validator, Claims};
+    use jsonwebtoken::{decode, DecodingKey};
+
+    #[test]
+    fn issued_token_round_trips() {
+        let id = Uuid::new_v4();
+        let token = create_token(&id, 3, "test-secret").expect("token");
+        let data = decode::<Claims>(&token, &DecodingKey::from_secret(b"test-secret").unwrap(), &jwt_validator())
+            .expect("validates");
+        assert_eq!(data.claims.sub, id.to_string());
+        assert_eq!(data.claims.tv, 3);
+    }
+
+    #[test]
+    fn wrong_secret_is_rejected() {
+        let token = create_token(&Uuid::new_v4(), 1, "right").unwrap();
+        assert!(decode::<Claims>(&token, &DecodingKey::from_secret(b"wrong").unwrap(), &jwt_validator()).is_err());
+    }
+
+    #[test]
+    fn empty_secret_errors_instead_of_panicking() {
+        assert!(create_token(&Uuid::new_v4(), 1, "").is_err());
+    }
 }

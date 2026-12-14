@@ -47,11 +47,10 @@ impl FromRequestParts<AppState> for Claims {
             .strip_prefix("Bearer ")
             .ok_or((StatusCode::UNAUTHORIZED, "Invalid authorization format".into()))?;
 
-        let token_data = decode::<Claims>(
-            token,
-            &DecodingKey::from_secret(state.config.jwt_secret.as_bytes()),
-            &jwt_validator(),
-        )
+        // jsonwebtoken 12: from_secret is fallible (rejects an empty secret).
+        let key = DecodingKey::from_secret(state.config.jwt_secret.as_bytes())
+            .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "JWT secret misconfigured".into()))?;
+        let token_data = decode::<Claims>(token, &key, &jwt_validator())
         .map_err(|_| (StatusCode::UNAUTHORIZED, "Invalid or expired token".into()))?;
 
         // Revocation check: token's `tv` must match the user's current
