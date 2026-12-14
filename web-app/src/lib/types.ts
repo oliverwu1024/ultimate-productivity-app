@@ -68,14 +68,21 @@ export interface ChecklistInput {
 
 export type EventCategory = 'study' | 'project' | 'exercise' | 'personal' | 'other'
 
+export type EventPriority = 'high' | 'medium' | 'low'
+
 export interface CalendarEvent {
   id: string
   title: string
+  description?: string | null
   start_time: string
   end_time: string
   category: EventCategory
+  priority: EventPriority
+  is_recurring: boolean
+  recurrence_rule?: string | null
   color: string
   is_done?: boolean
+  reminder_minutes?: number[] | null
 }
 
 export interface WeeklyInsight {
@@ -115,10 +122,34 @@ export interface CalendarEventInput {
   start_time: string
   end_time: string
   category: EventCategory
-  priority: 'high' | 'medium' | 'low'
+  priority: EventPriority
   is_recurring: boolean
   recurrence_rule: string | null
   color: string | null
   is_done: boolean | null
   reminder_minutes: number[] | null
+  /** IANA zone the event was created in; omit on update to keep the stored one. */
+  event_tz?: string
+}
+
+export interface SleepStats {
+  avg_duration_minutes: number
+  avg_quality: number
+  total_records: number
+  debt_minutes: number
+  extra_minutes: number
+  sleep_target_minutes: number
+  avg_phone_pickups: number
+  nap_count?: number
+}
+
+export interface SleepAudioEvent {
+  id: string
+  sleep_record_id: string
+  event_type: 'snore' | 'cough' | 'sleep_talk' | string
+  started_at: string
+  ended_at: string
+  peak_confidence: number
+  has_clip?: boolean
+  clip_duration_ms?: number | null
 }

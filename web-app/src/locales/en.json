@@ -363,5 +363,12 @@
   "auth.resend_email": "Resend verification email",
   "ov.quality": "quality",
   "ov.read_more": "Read more",
-  "ov.show_less": "Show less"
+  "ov.show_less": "Show less",
+  "cal.delete_repeat_q": "Delete repeating event?",
+  "cal.delete_this_one": "This event only",
+  "cal.delete_series": "Entire series",
+  "cal.series_note": "Changes apply to every occurrence of this repeating event.",
+  "cal.repeats": "Repeats",
+  "cal.prev_month": "Previous month",
+  "cal.next_month": "Next month"
 }

@@ -56,6 +56,15 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   return (text ? JSON.parse(text) : undefined) as T
 }
 
+/** Authenticated GET of a binary resource as an object URL (caller revokes). */
+export async function fetchBlobUrl(path: string, type: string): Promise<string> {
+  const token = auth.token()
+  const resp = await fetch(API_BASE + path, { headers: token ? { Authorization: `Bearer ${token}` } : {} })
+  if (!resp.ok) throw new ApiError(resp.status, resp.statusText)
+  const blob = new Blob([await resp.arrayBuffer()], { type })
+  return URL.createObjectURL(blob)
+}
+
 export const api = {
   get: <T>(path: string) => request<T>('GET', path),
   post: <T>(path: string, body?: unknown) => request<T>('POST', path, body ?? {}),
