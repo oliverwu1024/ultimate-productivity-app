@@ -81,6 +81,7 @@ class SleepAudioClassifier private constructor(
     private var audioRecord: AudioRecord? = null
     private var captureJob: Job? = null
     private var streamStartedAt: Long = 0L
+    private val playbackGate = MediaPlaybackGate.forDevice(context)
 
     /**
      * Initialise MediaPipe + AudioRecord and start the capture loop.
@@ -311,6 +312,10 @@ class SleepAudioClassifier private constructor(
                     SleepAudioConfig.LABEL_SLEEP_TALK -> if (sleepTalkEnabled) sleepTalkConf = cat.score()
                 }
             }
+            // The phone's own media (bedtime story, song) is speech to YAMNet.
+            // Zeroing here means the aggregator never opens a sleep-talk
+            // event, so no clip is recorded either. Snore/cough stay ungated.
+            if (sleepTalkConf > 0f && playbackGate.suppressSleepTalk(wallNow)) sleepTalkConf = 0f
             if (snoreConf <= 0f && coughConf <= 0f && sleepTalkConf <= 0f) continue
             scope.launch {
                 try {

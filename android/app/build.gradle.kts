@@ -197,4 +197,6 @@ dependencies {
     // version line as tasks-audio above; model `mobilenet_v3_small.tflite`
     // (~4 MB) lives at `app/src/main/assets/`. Imagery never leaves the phone.
     implementation("com.google.mediapipe:tasks-vision:0.10.35")
+
+    testImplementation("junit:junit:4.13.2")
 }

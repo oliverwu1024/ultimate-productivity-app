@@ -35,6 +35,10 @@ object SleepAudioConfig {
     const val COUGH_CONF_THRESHOLD = 0.6f
     const val SLEEP_TALK_CONF_THRESHOLD = 0.75f
 
+    /** Sleep-talk stays suppressed this long after the phone stops playing
+     *  media (track tails, gaps between tracks). See [MediaPlaybackGate]. */
+    const val MEDIA_PLAYBACK_GRACE_MS = 45_000L
+
     /** Debounce: ≥ N consecutive (or near-consecutive) high-confidence
      *  windows form one event. 2 windows ≈ 1.9 s — enough to reject a
      *  one-off creaky-bed spike or a single spoken word. Sleep-talk uses 3
