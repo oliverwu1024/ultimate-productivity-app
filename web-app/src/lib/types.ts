@@ -189,7 +189,32 @@ export interface AdminStats {
   signups_last_30d: number
   signups_by_day: { date: string; count: number }[]
 }
-export interface AdminUserEntry { id: string; email: string; created_at: string; is_admin: boolean }
+export type InstallSource = 'play' | 'apk' | 'other'
+export interface AdminUserEntry {
+  id: string
+  email: string
+  created_at: string
+  is_admin: boolean
+  is_pro: boolean
+  email_verified: boolean
+  last_seen_at: string | null
+  last_client: 'android' | 'web' | null
+  app_version: string | null
+  install_source: InstallSource | null
+  suspended: boolean
+  events_30d: number
+}
+export interface AdminUserPage { users: AdminUserEntry[]; total: number; page: number; page_size: number }
+export interface AdminDailyActivity {
+  date: string
+  sleep: number
+  focus: number
+  checklist: number
+  calendar: number
+  coach: number
+  alarms: number
+}
+export type ActivityKind = 'sleep' | 'focus' | 'checklist' | 'calendar' | 'coach' | 'alarm'
 export interface AdminUserSummary {
   id: string
   email: string
@@ -208,12 +233,24 @@ export interface AdminUserSummary {
   ai_output_tokens_total: number
   ai_estimated_cost_usd: number
   last_activity_at: string | null
+  last_seen_at: string | null
+  last_client: 'android' | 'web' | null
+  app_version: string | null
+  install_source: InstallSource | null
+  device_model: string | null
+  os_version: string | null
+  suspended_at: string | null
+  suspended_reason: string | null
+  daily_activity: AdminDailyActivity[]
+  recent_activity: { kind: ActivityKind; at: string }[]
 }
 export interface AdminMetrics {
-  user_counts: { total: number; verified: number; pro: number; admin: number; signups_24h: number; signups_7d: number }
+  user_counts: { total: number; verified: number; pro: number; admin: number; signups_24h: number; signups_7d: number; suspended: number }
   active_users: { dau: number; wau: number; mau: number }
   sleep_adoption_pct: number
   ai_requests_7d: number
   ai_estimated_cost_7d_usd: number
   top_ai_users_7d: { user_id: string; email: string; requests: number; estimated_cost_usd: number }[]
+  installs_30d: { play: number; apk: number; other: number; unknown: number }
+  versions_30d: { version: string | null; users: number }[]
 }

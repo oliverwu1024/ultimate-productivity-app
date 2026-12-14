@@ -175,3 +175,78 @@ impl SleepAudioClipStore {
         Ok(aggregated.into_bytes().to_vec())
     }
 }
+
+/// Keys of every clip still attached to `user_id`'s sleep-audio events.
+/// Read BEFORE deleting the rows (the events cascade away with their sleep
+/// record / user), then hand the result to [`purge_clip_keys`] once the
+/// delete has committed.
+pub async fn clip_keys_for_user(
+    pool: &sqlx::PgPool,
+    user_id: Uuid,
+) -> Result<Vec<String>, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT clip_s3_key FROM sleep_audio_events
+          WHERE user_id = $1 AND clip_s3_key IS NOT NULL",
+    )
+    .bind(user_id)
+    .fetch_all(pool)
+    .await
+}
+
+/// Same as [`clip_keys_for_user`] but scoped to one sleep record.
+pub async fn clip_keys_for_sleep_record(
+    pool: &sqlx::PgPool,
+    user_id: Uuid,
+    sleep_record_id: Uuid,
+) -> Result<Vec<String>, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT clip_s3_key FROM sleep_audio_events
+          WHERE user_id = $1 AND sleep_record_id = $2 AND clip_s3_key IS NOT NULL",
+    )
+    .bind(user_id)
+    .bind(sleep_record_id)
+    .fetch_all(pool)
+    .await
+}
+
+/// Best-effort removal of clip objects whose DB rows are already gone
+/// (account delete, account reset, sleep-record delete). Runs in the
+/// background so the HTTP response doesn't wait on S3; a failure is logged
+/// and the bucket's 30-day lifecycle rule removes the object anyway.
+///
+/// Only keys under `u/<user_id>/` are touched, so a corrupted row can never
+/// make us delete another user's clip.
+pub fn purge_clip_keys(store: Option<&SleepAudioClipStore>, user_id: Uuid, keys: Vec<String>) {
+    if keys.is_empty() {
+        return;
+    }
+    let Some(store) = store.cloned() else {
+        tracing::warn!(
+            target: "clip-purge",
+            user_id = %user_id,
+            count = keys.len(),
+            "clip store not configured; leaving objects to the lifecycle rule"
+        );
+        return;
+    };
+    let prefix = format!("u/{}/", user_id);
+    tokio::spawn(async move {
+        let mut deleted = 0usize;
+        for key in keys {
+            if !key.starts_with(&prefix) || key.contains("..") {
+                tracing::warn!(target: "clip-purge", user_id = %user_id, "skipping key outside user prefix");
+                continue;
+            }
+            match store.delete(&key).await {
+                Ok(()) => deleted += 1,
+                Err(e) => tracing::error!(
+                    target: "clip-purge",
+                    user_id = %user_id,
+                    error = ?e,
+                    "S3 delete failed; lifecycle rule will expire it"
+                ),
+            }
+        }
+        tracing::info!(target: "clip-purge", user_id = %user_id, deleted, "purged sleep-audio clips");
+    });
+}

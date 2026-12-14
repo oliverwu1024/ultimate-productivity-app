@@ -170,6 +170,20 @@ async fn login(
         .verify_password(input.password.as_bytes(), &parsed_hash)
         .map_err(|_| AppError::new(StatusCode::UNAUTHORIZED, "Invalid email or password"))?;
 
+    // Only after the password checks out, so the "suspended" answer can't be
+    // used to probe which emails have accounts.
+    let suspended: Option<(Option<chrono::DateTime<Utc>>,)> =
+        sqlx::query_as("SELECT suspended_at FROM users WHERE id = $1")
+            .bind(user.id)
+            .fetch_optional(&state.pool)
+            .await?;
+    if matches!(suspended, Some((Some(_),))) {
+        return Err(AppError::new(
+            StatusCode::FORBIDDEN,
+            crate::middleware::auth::ACCOUNT_SUSPENDED,
+        ));
+    }
+
     // Transparent rehash: if the stored hash uses weaker params than the
     // current `argon2_hasher()`, upgrade it on this successful login. The
     // user's password isn't changing, just the cost factor moving forward.
@@ -278,16 +292,28 @@ async fn delete_account(
     claims: Claims,
 ) -> Result<StatusCode, AppError> {
     let user_id = parse_user_id(&claims)?;
-    // ON DELETE CASCADE on user_id columns wipes sleep records, sessions, calendar
-    // events, checklist items, phone pickups, etc. in one shot.
+    if !delete_user_and_clips(&state, user_id).await? {
+        return Err(AppError::new(StatusCode::NOT_FOUND, "User not found"));
+    }
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Permanently delete a user: their row (ON DELETE CASCADE on every user_id
+/// column wipes sleep records, sessions, calendar events, checklist items,
+/// phone pickups, audio events, ...) and then their sleep-audio clip objects
+/// in S3. Shared by self-delete (`DELETE /auth/me`) and the admin delete.
+/// Returns false when no such user exists.
+pub async fn delete_user_and_clips(state: &AppState, user_id: Uuid) -> Result<bool, AppError> {
+    let clip_keys = crate::sleep_audio_clips::clip_keys_for_user(&state.pool, user_id).await?;
     let result = sqlx::query("DELETE FROM users WHERE id = $1")
         .bind(user_id)
         .execute(&state.pool)
         .await?;
     if result.rows_affected() == 0 {
-        return Err(AppError::new(StatusCode::NOT_FOUND, "User not found"));
+        return Ok(false);
     }
-    Ok(StatusCode::NO_CONTENT)
+    crate::sleep_audio_clips::purge_clip_keys(state.sleep_audio_clips.as_ref(), user_id, clip_keys);
+    Ok(true)
 }
 
 async fn reset_account(
@@ -295,6 +321,9 @@ async fn reset_account(
     claims: Claims,
 ) -> Result<StatusCode, AppError> {
     let user_id = parse_user_id(&claims)?;
+    // Sleep records cascade to their audio events; grab the clip keys first
+    // so the S3 objects go too.
+    let clip_keys = crate::sleep_audio_clips::clip_keys_for_user(&state.pool, user_id).await?;
     // Wipe data tables but keep the user row + auth credentials.
     // Order matters only for tables without CASCADE on each other.
     let mut tx = state.pool.begin().await?;
@@ -337,6 +366,7 @@ async fn reset_account(
         .execute(&mut *tx)
         .await?;
     tx.commit().await?;
+    crate::sleep_audio_clips::purge_clip_keys(state.sleep_audio_clips.as_ref(), user_id, clip_keys);
     Ok(StatusCode::NO_CONTENT)
 }
 

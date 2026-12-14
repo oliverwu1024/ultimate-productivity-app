@@ -1,13 +1,13 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useMutation, useQuery } from '@tanstack/react-query'
-import { ChevronDown, Search } from 'lucide-react'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { ChevronDown, ChevronLeft, ChevronRight, Search } from 'lucide-react'
 import clsx from 'clsx'
 import { Eyebrow, Tile } from '@/components/Tile'
-import { ConfirmDialog } from '@/components/Modal'
-import { buttonClass } from '@/components/styles'
 import { api, ApiError } from '@/lib/api'
-import type { AdminMetrics, AdminStats, AdminUserEntry, AdminUserSummary } from '@/lib/types'
+import type { AdminMetrics, AdminStats, AdminUserEntry, AdminUserPage } from '@/lib/types'
+import { INSTALL_LABEL, timeAgo } from './format'
+import { UserPanel } from './UserPanel'
 
 function LoadError({ section, error }: { section: string; error: unknown }) {
   const { t } = useTranslation()
@@ -23,13 +23,9 @@ export function Admin() {
   const { t } = useTranslation()
   const stats = useQuery({ queryKey: ['admin', 'stats'], queryFn: () => api.get<AdminStats>('/admin/stats') })
   const metrics = useQuery({ queryKey: ['admin', 'metrics'], queryFn: () => api.get<AdminMetrics>('/admin/metrics') })
-  const users = useQuery({ queryKey: ['admin', 'users'], queryFn: () => api.get<AdminUserEntry[]>('/admin/users') })
-  const [query, setQuery] = useState('')
-  const [open, setOpen] = useState<string | null>(null)
 
   const s = stats.data
   const m = metrics.data
-  const filtered = (users.data ?? []).filter((u) => u.email.toLowerCase().includes(query.trim().toLowerCase()))
 
   return (
     <main className="flex flex-col gap-5">
@@ -102,50 +98,12 @@ export function Admin() {
                 </table>
               </div>
             )}
+            <InstallsAndVersions m={m} />
           </>
         )}
       </Tile>
 
-      <Tile className="flex flex-col gap-4 border border-line bg-card">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="font-display text-xl font-bold">
-            {t('admin.users')} {users.data && <span className="text-base font-semibold text-muted">· {t('admin.users', { count: filtered.length })}</span>}
-          </h2>
-          <label className="relative">
-            <span className="sr-only">{t('auth.email')}</span>
-            <Search size={16} aria-hidden className="absolute top-1/2 left-3.5 -translate-y-1/2 text-muted" />
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={t('auth.email')}
-              className="h-11 w-64 rounded-full border border-line bg-bg pr-4 pl-10 text-sm outline-none focus:border-brand"
-            />
-          </label>
-        </div>
-        {users.error ? <LoadError section="admin.section_users" error={users.error} /> : !users.data ? (
-          <p className="text-muted">{t('admin.loading_users')}</p>
-        ) : (
-          <ul className="flex flex-col">
-            {filtered.map((u) => (
-              <li key={u.id} className="border-t border-line first:border-t-0">
-                <button
-                  type="button"
-                  aria-expanded={open === u.id}
-                  onClick={() => setOpen((o) => (o === u.id ? null : u.id))}
-                  className="flex min-h-12 w-full items-center gap-3 py-2 text-left text-sm hover:text-brand"
-                >
-                  <ChevronDown size={16} aria-hidden className={clsx('shrink-0 text-muted transition-transform', open !== u.id && '-rotate-90')} />
-                  <span className="flex-1 truncate font-medium">{u.email}</span>
-                  {u.is_admin && <span className="rounded-full bg-accent px-2 py-0.5 text-[11px] font-bold text-on-accent">{t('admin.badge_admin')}</span>}
-                  <span className="text-muted tabular-nums">{u.created_at.slice(0, 10)}</span>
-                </button>
-                {open === u.id && <UserSummary id={u.id} />}
-              </li>
-            ))}
-          </ul>
-        )}
-      </Tile>
+      <UserList />
     </main>
   )
 }
@@ -169,59 +127,217 @@ function SignupBars({ days }: { days: { date: string; count: number }[] }) {
   )
 }
 
-function UserSummary({ id }: { id: string }) {
+function InstallsAndVersions({ m }: { m: AdminMetrics }) {
   const { t } = useTranslation()
-  const q = useQuery({ queryKey: ['admin', 'summary', id], queryFn: () => api.get<AdminUserSummary>(`/admin/users/${id}/summary`) })
-  const revoke = useMutation({ mutationFn: () => api.post(`/admin/users/${id}/revoke-tokens`) })
-  const [confirm, setConfirm] = useState(false)
-
-  if (q.isPending) return <p className="pb-3 pl-7 text-sm text-muted">{t('admin.loading_summary')}</p>
-  if (q.error) {
-    const st = q.error instanceof ApiError ? q.error.status : 0
-    return <p className="pb-3 pl-7 text-sm text-danger">{t('admin.summary_load_error', { status: st, error: q.error.message })}</p>
-  }
-  const s = q.data
-  const facts: [string, string | number][] = [
-    ['admin.verified', s.email_verified ? t('admin.yes') : t('admin.no')],
-    ['admin.pro', s.is_pro ? t('admin.yes') : t('admin.no')],
-    ['admin.timezone', s.timezone],
-    ['admin.last_activity', s.last_activity_at ? `${s.last_activity_at.slice(0, 16).replace('T', ' ')} UTC` : t('admin.never')],
-    ['admin.sleep_records', s.sleep_record_count],
-    ['admin.focus_sessions', s.session_count],
-    ['admin.checklist_items', s.checklist_item_count],
-    ['admin.calendar_events', s.calendar_event_count],
-    ['admin.alarms', s.alarm_count],
-    ['admin.ai_requests', s.ai_requests_total],
-    ['admin.ai_input_tokens', s.ai_input_tokens_total],
-    ['admin.ai_cost_est', `$${s.ai_estimated_cost_usd.toFixed(2)}`],
-  ]
+  const ins = m.installs_30d
+  const android = ins.play + ins.apk + ins.other + ins.unknown
+  const pct = (n: number) => (android ? ` · ${Math.round((n / android) * 100)}%` : '')
   return (
-    <div className="mb-3 ml-7 flex flex-col gap-3 rounded-2xl bg-bg p-4">
-      <dl className="grid grid-cols-1 gap-x-6 gap-y-1.5 text-sm sm:grid-cols-2 lg:grid-cols-3">
-        {facts.map(([k, v]) => (
-          <div key={k} className="flex justify-between gap-3">
-            <dt className="text-muted">{t(k)}</dt><dd className="font-semibold tabular-nums">{v}</dd>
+    <div className="flex flex-col gap-3">
+      <h3 className="font-display text-lg font-bold">
+        {t('admin.android_installs')} <span className="text-sm font-semibold text-muted">· {t('admin.users', { count: android })}</span>
+      </h3>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        {([
+          ['admin.install_play', ins.play],
+          ['admin.install_apk', ins.apk],
+          ['admin.install_other', ins.other],
+          ['admin.install_unknown', ins.unknown],
+        ] as const).map(([k, v]) => (
+          <div key={k} className="rounded-2xl bg-bg px-4 py-3">
+            <div className="text-xs font-semibold tracking-wide text-muted uppercase">{t(k)}</div>
+            <div className="mt-1 font-display text-2xl font-bold">{v}<span className="text-sm font-semibold text-muted">{pct(v)}</span></div>
           </div>
         ))}
-      </dl>
-      <div className="flex flex-wrap items-center gap-3">
-        <button type="button" onClick={() => setConfirm(true)} disabled={revoke.isPending} className={buttonClass.dangerGhost}>
-          {revoke.isPending ? t('admin.revoking') : t('admin.revoke_tokens')}
-        </button>
-        {revoke.isSuccess && <span role="status" className="text-sm font-semibold">{t('admin.tokens_revoked')}</span>}
-        {revoke.error && <span role="alert" className="text-sm text-danger">{revoke.error.message}</span>}
       </div>
-      {confirm && (
-        <ConfirmDialog
-          title={t('admin.revoke_tokens')}
-          body={t('admin.revoke_confirm')}
-          confirmLabel={t('admin.revoke_tokens')}
-          cancelLabel={t('common.cancel')}
-          danger
-          onConfirm={() => { setConfirm(false); revoke.mutate() }}
-          onCancel={() => setConfirm(false)}
-        />
+      <p className="text-xs text-muted">{t('admin.install_note')}</p>
+      {m.versions_30d.length > 0 && (
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="text-left text-xs font-semibold text-muted uppercase">
+              <tr><th className="py-2 pr-4">{t('admin.app_version')}</th><th className="py-2 text-right">{t('admin.users_col')}</th></tr>
+            </thead>
+            <tbody>
+              {m.versions_30d.map((v) => (
+                <tr key={v.version ?? 'unknown'} className="border-t border-line">
+                  <td className="py-2 pr-4">{v.version ?? t('admin.version_unknown')}</td>
+                  <td className="py-2 text-right tabular-nums">{v.users}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </div>
+  )
+}
+
+const PAGE_SIZE = 50
+
+type Filters = { sort: string; client: string; install: string; status: string; inactive: boolean }
+const NO_FILTERS: Filters = { sort: 'newest', client: '', install: '', status: '', inactive: false }
+
+function useDebounced<T>(value: T, ms: number): T {
+  const [v, setV] = useState(value)
+  useEffect(() => {
+    const id = window.setTimeout(() => setV(value), ms)
+    return () => window.clearTimeout(id)
+  }, [value, ms])
+  return v
+}
+
+const selectClass = 'h-11 rounded-full border border-line bg-bg px-4 text-sm text-text outline-none focus:border-brand'
+
+function UserList() {
+  const { t, i18n } = useTranslation()
+  const [search, setSearch] = useState('')
+  const q = useDebounced(search.trim(), 300)
+  const [filters, setFilters] = useState<Filters>(NO_FILTERS)
+  const [page, setPage] = useState(1)
+  const [open, setOpen] = useState<string | null>(null)
+
+  const params = new URLSearchParams({ page: String(page), page_size: String(PAGE_SIZE), sort: filters.sort })
+  if (q) params.set('q', q)
+  if (filters.client) params.set('client', filters.client)
+  if (filters.install) params.set('install', filters.install)
+  if (filters.status) params.set('status', filters.status)
+  if (filters.inactive) params.set('inactive', 'true')
+  const users = useQuery({
+    queryKey: ['admin', 'users', params.toString()],
+    queryFn: () => api.get<AdminUserPage>(`/admin/users?${params}`),
+    placeholderData: keepPreviousData,
+  })
+  const data = users.data
+  const pages = data ? Math.max(1, Math.ceil(data.total / PAGE_SIZE)) : 1
+  const from = data && data.total ? (page - 1) * PAGE_SIZE + 1 : 0
+  const to = data ? Math.min(page * PAGE_SIZE, data.total) : 0
+  // Any change to what's being listed starts again from page 1.
+  const set = <K extends keyof Filters>(k: K, v: Filters[K]) => { setFilters((f) => ({ ...f, [k]: v })); setPage(1) }
+  const fmt = (n: number) => n.toLocaleString(i18n.language)
+
+  return (
+    <Tile className="flex flex-col gap-4 border border-line bg-card">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="font-display text-xl font-bold">
+          {t('admin.users')} {data && <span className="text-base font-semibold text-muted">· {t('admin.users', { count: data.total })}</span>}
+        </h2>
+        <label className="relative">
+          <span className="sr-only">{t('admin.search_email')}</span>
+          <Search size={16} aria-hidden className="absolute top-1/2 left-3.5 -translate-y-1/2 text-muted" />
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => { setSearch(e.target.value); setPage(1) }}
+            placeholder={t('admin.search_email')}
+            className="h-11 w-64 rounded-full border border-line bg-bg pr-4 pl-10 text-sm outline-none focus:border-brand"
+          />
+        </label>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <label><span className="sr-only">{t('admin.sort')}</span>
+          <select value={filters.sort} onChange={(e) => set('sort', e.target.value)} className={selectClass}>
+            <option value="newest">{t('admin.sort_newest')}</option>
+            <option value="oldest">{t('admin.sort_oldest')}</option>
+            <option value="last_seen">{t('admin.sort_last_seen')}</option>
+            <option value="active">{t('admin.sort_active')}</option>
+          </select>
+        </label>
+        <label><span className="sr-only">{t('admin.platform')}</span>
+          <select value={filters.client} onChange={(e) => set('client', e.target.value)} className={selectClass}>
+            <option value="">{t('admin.all_platforms')}</option>
+            <option value="android">{t('admin.client_android')}</option>
+            <option value="web">{t('admin.client_web')}</option>
+          </select>
+        </label>
+        <label><span className="sr-only">{t('admin.install_source')}</span>
+          <select value={filters.install} onChange={(e) => set('install', e.target.value)} className={selectClass}>
+            <option value="">{t('admin.all_installs')}</option>
+            <option value="play">{t('admin.install_play')}</option>
+            <option value="apk">{t('admin.install_apk')}</option>
+            <option value="other">{t('admin.install_other')}</option>
+            <option value="unknown">{t('admin.install_unknown')}</option>
+          </select>
+        </label>
+        <label><span className="sr-only">{t('admin.status')}</span>
+          <select value={filters.status} onChange={(e) => set('status', e.target.value)} className={selectClass}>
+            <option value="">{t('admin.all_statuses')}</option>
+            <option value="active">{t('admin.status_active')}</option>
+            <option value="suspended">{t('admin.status_suspended')}</option>
+          </select>
+        </label>
+        <label className="flex h-11 items-center gap-2 px-2 text-sm">
+          <input type="checkbox" checked={filters.inactive} onChange={(e) => set('inactive', e.target.checked)} className="size-4 accent-[var(--brand)]" />
+          {t('admin.inactive_30d')}
+        </label>
+        {(JSON.stringify(filters) !== JSON.stringify(NO_FILTERS) || search) && (
+          <button type="button" onClick={() => { setFilters(NO_FILTERS); setSearch(''); setPage(1) }} className="h-11 px-2 text-sm font-semibold text-brand hover:underline">
+            {t('admin.clear_filters')}
+          </button>
+        )}
+      </div>
+
+      {users.error ? <LoadError section="admin.section_users" error={users.error} /> : !data ? (
+        <p className="text-muted">{t('admin.loading_users')}</p>
+      ) : data.users.length === 0 ? (
+        <p className="py-4 text-muted">{t('admin.no_users_match')}</p>
+      ) : (
+        <ul className={clsx('flex flex-col transition-opacity', users.isPlaceholderData && 'opacity-60')}>
+          {data.users.map((u) => (
+            <li key={u.id} className="border-t border-line first:border-t-0">
+              <UserRow u={u} open={open === u.id} onToggle={() => setOpen((o) => (o === u.id ? null : u.id))} />
+              {open === u.id && <UserPanel id={u.id} onDeleted={() => setOpen(null)} />}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {data && data.total > 0 && (
+        <nav aria-label={t('admin.pagination')} className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3 text-sm">
+          <span className="text-muted tabular-nums">{t('admin.range_of', { from: fmt(from), to: fmt(to), total: fmt(data.total) })}</span>
+          <div className="flex items-center gap-1">
+            <button type="button" onClick={() => setPage((p) => p - 1)} disabled={page <= 1} aria-label={t('admin.prev_page')}
+              className="flex size-11 items-center justify-center rounded-full hover:bg-bg disabled:opacity-40">
+              <ChevronLeft size={18} aria-hidden />
+            </button>
+            <span className="px-2 tabular-nums">{t('admin.page_of', { page: fmt(page), pages: fmt(pages) })}</span>
+            <button type="button" onClick={() => setPage((p) => p + 1)} disabled={page >= pages} aria-label={t('admin.next_page')}
+              className="flex size-11 items-center justify-center rounded-full hover:bg-bg disabled:opacity-40">
+              <ChevronRight size={18} aria-hidden />
+            </button>
+          </div>
+        </nav>
+      )}
+    </Tile>
+  )
+}
+
+function UserRow({ u, open, onToggle }: { u: AdminUserEntry; open: boolean; onToggle: () => void }) {
+  const { t, i18n } = useTranslation()
+  const build = [
+    u.last_client ? t(`admin.client_${u.last_client}`) : null,
+    u.app_version,
+    u.install_source ? t(INSTALL_LABEL[u.install_source]) : null,
+  ].filter(Boolean).join(' · ')
+  return (
+    <button
+      type="button"
+      aria-expanded={open}
+      onClick={onToggle}
+      className="flex min-h-14 w-full flex-wrap items-center gap-x-3 gap-y-1 py-2 text-left text-sm hover:text-brand"
+    >
+      <ChevronDown size={16} aria-hidden className={clsx('shrink-0 text-muted transition-transform', !open && '-rotate-90')} />
+      <span className="flex min-w-0 flex-1 basis-48 items-center gap-2">
+        <span className="truncate font-medium">{u.email}</span>
+        {u.is_admin && <span className="rounded-full bg-accent px-2 py-0.5 text-[11px] font-bold text-on-accent">{t('admin.badge_admin')}</span>}
+        {u.is_pro && <span className="rounded-full bg-tint-3 px-2 py-0.5 text-[11px] font-bold">{t('admin.pro')}</span>}
+        {u.suspended && <span className="rounded-full bg-danger px-2 py-0.5 text-[11px] font-bold text-white dark:text-[#1A1238]">{t('admin.badge_suspended')}</span>}
+      </span>
+      <span className="w-full truncate pl-7 text-xs text-muted sm:w-60 sm:pl-0">{build || '—'}</span>
+      <span className="w-28 text-xs text-muted sm:text-right" title={u.last_seen_at ?? undefined}>
+        {u.last_seen_at ? timeAgo(u.last_seen_at, i18n.language) : t('admin.never')}
+      </span>
+      <span className="w-20 text-right text-xs tabular-nums" title={t('admin.events_30d')}>{t('admin.events_short', { count: u.events_30d })}</span>
+    </button>
   )
 }

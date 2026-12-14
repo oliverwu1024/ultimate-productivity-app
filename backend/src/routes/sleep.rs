@@ -273,6 +273,10 @@ async fn remove(
 ) -> Result<StatusCode, AppError> {
     let user_id = parse_user_id(&claims)?;
 
+    // Clip objects outlive their (cascade-deleted) audio events otherwise.
+    let clip_keys =
+        crate::sleep_audio_clips::clip_keys_for_sleep_record(&state.pool, user_id, id).await?;
+
     let result = sqlx::query("DELETE FROM sleep_records WHERE id = $1 AND user_id = $2")
         .bind(id)
         .bind(user_id)
@@ -297,6 +301,7 @@ async fn remove(
         caller = "DELETE /sleep-records/:id",
         "sleep_record deleted"
     );
+    crate::sleep_audio_clips::purge_clip_keys(state.sleep_audio_clips.as_ref(), user_id, clip_keys);
 
     state
         .events
