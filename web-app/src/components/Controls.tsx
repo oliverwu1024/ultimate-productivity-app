@@ -16,7 +16,7 @@ export function LanguageSelect() {
           void i18n.changeLanguage(e.target.value)
           void syncLanguage(e.target.value)
         }}
-        className="h-11.5 rounded-full border border-line bg-card px-4 text-sm font-semibold text-text"
+        className="h-11.5 w-28 rounded-full border border-line bg-card px-4 text-sm font-semibold text-text"
       >
         {LOCALES.map((l) => (
           <option key={l.tag} value={l.tag}>{l.endonym}</option>
