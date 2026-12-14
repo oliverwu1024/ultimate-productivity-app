@@ -182,3 +182,38 @@ export interface ChatSendResponse {
   tool_invocations?: ToolInvocation[]
   clarification_options?: string[] | null
 }
+
+export interface AdminStats {
+  total_users: number
+  signups_last_7d: number
+  signups_last_30d: number
+  signups_by_day: { date: string; count: number }[]
+}
+export interface AdminUserEntry { id: string; email: string; created_at: string; is_admin: boolean }
+export interface AdminUserSummary {
+  id: string
+  email: string
+  created_at: string
+  is_admin: boolean
+  is_pro: boolean
+  email_verified: boolean
+  timezone: string
+  sleep_record_count: number
+  session_count: number
+  checklist_item_count: number
+  calendar_event_count: number
+  alarm_count: number
+  ai_requests_total: number
+  ai_input_tokens_total: number
+  ai_output_tokens_total: number
+  ai_estimated_cost_usd: number
+  last_activity_at: string | null
+}
+export interface AdminMetrics {
+  user_counts: { total: number; verified: number; pro: number; admin: number; signups_24h: number; signups_7d: number }
+  active_users: { dau: number; wau: number; mau: number }
+  sleep_adoption_pct: number
+  ai_requests_7d: number
+  ai_estimated_cost_7d_usd: number
+  top_ai_users_7d: { user_id: string; email: string; requests: number; estimated_cost_usd: number }[]
+}
