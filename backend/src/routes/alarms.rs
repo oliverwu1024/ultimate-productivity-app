@@ -39,18 +39,24 @@ fn bad(msg: impl Into<String>) -> AppError {
 /// reject obviously-broken payloads so we don't store junk that will confuse
 /// future analytics.
 fn validate_mission_config(kind: &str, config: &JsonValue) -> Result<(), AppError> {
-    let obj = config.as_object().ok_or_else(|| bad("mission_config must be a JSON object"))?;
+    let obj = config
+        .as_object()
+        .ok_or_else(|| bad("mission_config must be a JSON object"))?;
     match kind {
         "none" => Ok(()),
         "math" => {
             if let Some(d) = obj.get("difficulty") {
-                let s = d.as_str().ok_or_else(|| bad("math.difficulty must be a string"))?;
+                let s = d
+                    .as_str()
+                    .ok_or_else(|| bad("math.difficulty must be a string"))?;
                 if !VALID_MATH_DIFFICULTIES.contains(&s) {
                     return Err(bad("math.difficulty must be easy|medium|hard"));
                 }
             }
             if let Some(c) = obj.get("count") {
-                let n = c.as_i64().ok_or_else(|| bad("math.count must be an integer"))?;
+                let n = c
+                    .as_i64()
+                    .ok_or_else(|| bad("math.count must be an integer"))?;
                 if !(1..=20).contains(&n) {
                     return Err(bad("math.count must be 1..20"));
                 }
@@ -59,13 +65,17 @@ fn validate_mission_config(kind: &str, config: &JsonValue) -> Result<(), AppErro
         }
         "shake" => {
             if let Some(i) = obj.get("intensity") {
-                let s = i.as_str().ok_or_else(|| bad("shake.intensity must be a string"))?;
+                let s = i
+                    .as_str()
+                    .ok_or_else(|| bad("shake.intensity must be a string"))?;
                 if !VALID_SHAKE_INTENSITIES.contains(&s) {
                     return Err(bad("shake.intensity must be low|medium|high"));
                 }
             }
             if let Some(n) = obj.get("shakes_required") {
-                let v = n.as_i64().ok_or_else(|| bad("shake.shakes_required must be an integer"))?;
+                let v = n
+                    .as_i64()
+                    .ok_or_else(|| bad("shake.shakes_required must be an integer"))?;
                 if !(10..=100).contains(&v) {
                     return Err(bad("shake.shakes_required must be 10..100"));
                 }
@@ -80,13 +90,17 @@ fn validate_mission_config(kind: &str, config: &JsonValue) -> Result<(), AppErro
                 }
             }
             if let Some(h) = obj.get("phash_hex") {
-                let s = h.as_str().ok_or_else(|| bad("photo.phash_hex must be a string"))?;
+                let s = h
+                    .as_str()
+                    .ok_or_else(|| bad("photo.phash_hex must be a string"))?;
                 if s.len() > 16 || !s.chars().all(|c| c.is_ascii_hexdigit()) {
                     return Err(bad("photo.phash_hex must be ≤16 hex chars"));
                 }
             }
             if let Some(t) = obj.get("tolerance") {
-                let n = t.as_i64().ok_or_else(|| bad("photo.tolerance must be an integer"))?;
+                let n = t
+                    .as_i64()
+                    .ok_or_else(|| bad("photo.tolerance must be an integer"))?;
                 if !(4..=24).contains(&n) {
                     return Err(bad("photo.tolerance must be 4..24"));
                 }
@@ -188,10 +202,12 @@ async fn create(
     .bind(input.mission_config.clone().unwrap_or_else(|| json!({})))
     .fetch_optional(&state.pool)
     .await?
-    .ok_or_else(|| AppError::new(
-        StatusCode::CONFLICT,
-        "Alarm id collides with another user's alarm",
-    ))?;
+    .ok_or_else(|| {
+        AppError::new(
+            StatusCode::CONFLICT,
+            "Alarm id collides with another user's alarm",
+        )
+    })?;
 
     state
         .events
@@ -200,10 +216,7 @@ async fn create(
     Ok((StatusCode::CREATED, Json(record)))
 }
 
-async fn list(
-    State(state): State<AppState>,
-    claims: Claims,
-) -> Result<Json<Vec<Alarm>>, AppError> {
+async fn list(State(state): State<AppState>, claims: Claims) -> Result<Json<Vec<Alarm>>, AppError> {
     let user_id = parse_user_id(&claims)?;
 
     let records = sqlx::query_as::<_, Alarm>(
@@ -225,14 +238,12 @@ async fn get_one(
 ) -> Result<Json<Alarm>, AppError> {
     let user_id = parse_user_id(&claims)?;
 
-    let record = sqlx::query_as::<_, Alarm>(
-        "SELECT * FROM alarms WHERE id = $1 AND user_id = $2",
-    )
-    .bind(id)
-    .bind(user_id)
-    .fetch_optional(&state.pool)
-    .await?
-    .ok_or_else(|| AppError::new(StatusCode::NOT_FOUND, "Alarm not found"))?;
+    let record = sqlx::query_as::<_, Alarm>("SELECT * FROM alarms WHERE id = $1 AND user_id = $2")
+        .bind(id)
+        .bind(user_id)
+        .fetch_optional(&state.pool)
+        .await?
+        .ok_or_else(|| AppError::new(StatusCode::NOT_FOUND, "Alarm not found"))?;
 
     Ok(Json(record))
 }
@@ -334,13 +345,12 @@ async fn log_event(
     // owned by the caller, which is fine for privacy (no cross-user leak)
     // but lets clients inject arbitrary events. Now we reject unless the
     // alarm row currently exists.
-    let exists = sqlx::query_scalar::<_, Uuid>(
-        "SELECT id FROM alarms WHERE id = $1 AND user_id = $2",
-    )
-    .bind(alarm_id)
-    .bind(user_id)
-    .fetch_optional(&state.pool)
-    .await?;
+    let exists =
+        sqlx::query_scalar::<_, Uuid>("SELECT id FROM alarms WHERE id = $1 AND user_id = $2")
+            .bind(alarm_id)
+            .bind(user_id)
+            .fetch_optional(&state.pool)
+            .await?;
 
     if exists.is_none() {
         return Err(AppError::new(StatusCode::NOT_FOUND, "Alarm not found"));

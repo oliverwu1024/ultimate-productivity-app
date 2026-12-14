@@ -77,7 +77,10 @@ mod tests {
     #[test]
     fn current_code_verifies_and_wrong_code_does_not() {
         let secret = generate_secret();
-        let code = build_totp(secret.clone(), None).unwrap().generate_current().to_string();
+        let code = build_totp(secret.clone(), None)
+            .unwrap()
+            .generate_current()
+            .to_string();
         assert_eq!(code.len(), 6);
         assert!(verify(&secret, &code));
         let wrong = format!("{:06}", (code.parse::<u32>().unwrap() + 1) % 1_000_000);

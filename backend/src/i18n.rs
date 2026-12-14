@@ -156,7 +156,8 @@ mod tests {
     #[test]
     fn english_gets_no_directive_but_others_do() {
         assert!(respond_in_directive(Language::English).is_none());
-        let zh = respond_in_directive(Language::SimplifiedChinese).expect("non-English → directive");
+        let zh =
+            respond_in_directive(Language::SimplifiedChinese).expect("non-English → directive");
         assert!(zh.contains("Simplified Chinese"));
     }
 

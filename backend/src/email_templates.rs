@@ -162,7 +162,10 @@ mod tests {
     #[test]
     fn link_is_present_in_both_bodies_for_every_language() {
         for lang in Language::ALL {
-            for (_s, text, html) in [verify_email(lang, "LINKMARK"), reset_email(lang, "LINKMARK")] {
+            for (_s, text, html) in [
+                verify_email(lang, "LINKMARK"),
+                reset_email(lang, "LINKMARK"),
+            ] {
                 assert!(text.contains("LINKMARK"), "text missing link for {lang:?}");
                 assert!(html.contains("LINKMARK"), "html missing link for {lang:?}");
             }

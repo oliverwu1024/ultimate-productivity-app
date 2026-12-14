@@ -28,7 +28,10 @@ pub fn router() -> Router<AppState> {
         // Returns the queries we'd otherwise run via psql, given that the
         // production RDS is private-VPC. To be removed once the root cause
         // is identified.
-        .route("/admin/diagnostics/sleep-mismatch", get(admin_sleep_mismatch))
+        .route(
+            "/admin/diagnostics/sleep-mismatch",
+            get(admin_sleep_mismatch),
+        )
         // §v2.16.16 — Cleanup for the duplicate sleep_records accumulated
         // before v2.16.14/v2.16.15 fixed the duplicate-spawning paths.
         // POST + body so we can pass dry_run cleanly; default is dry_run=true
@@ -65,7 +68,10 @@ impl FromRequestParts<AppState> for AdminUser {
                 id: user_id,
                 ip: extract_client_ip(parts),
             }),
-            Some(_) => Err(AppError::new(StatusCode::FORBIDDEN, "Admin access required")),
+            Some(_) => Err(AppError::new(
+                StatusCode::FORBIDDEN,
+                "Admin access required",
+            )),
             None => Err(AppError::new(StatusCode::UNAUTHORIZED, "User not found")),
         }
     }
@@ -228,7 +234,13 @@ async fn admin_test_push(
     )
     .await;
     let delivered = fcm
-        .send_to_user(&state.pool, admin.id, input.title.trim(), input.body.trim(), None)
+        .send_to_user(
+            &state.pool,
+            admin.id,
+            input.title.trim(),
+            input.body.trim(),
+            None,
+        )
         .await?;
     Ok(Json(TestPushResponse { delivered }))
 }
@@ -245,12 +257,11 @@ async fn admin_disable_2fa(
     admin: AdminUser,
     Path(target_id): Path<Uuid>,
 ) -> Result<StatusCode, AppError> {
-    let result = sqlx::query(
-        "UPDATE users SET totp_enabled = false, totp_secret_b32 = NULL WHERE id = $1",
-    )
-    .bind(target_id)
-    .execute(&state.pool)
-    .await?;
+    let result =
+        sqlx::query("UPDATE users SET totp_enabled = false, totp_secret_b32 = NULL WHERE id = $1")
+            .bind(target_id)
+            .execute(&state.pool)
+            .await?;
     if result.rows_affected() == 0 {
         return Err(AppError::new(StatusCode::NOT_FOUND, "User not found"));
     }
@@ -669,14 +680,17 @@ async fn admin_sleep_mismatch(
     )
     .await;
 
-    let target_user: Option<(Uuid, String, DateTime<Utc>)> = sqlx::query_as(
-        "SELECT id, email, created_at FROM users WHERE email = $1",
-    )
-    .bind(&q.user_email)
-    .fetch_optional(&state.pool)
-    .await?;
+    let target_user: Option<(Uuid, String, DateTime<Utc>)> =
+        sqlx::query_as("SELECT id, email, created_at FROM users WHERE email = $1")
+            .bind(&q.user_email)
+            .fetch_optional(&state.pool)
+            .await?;
 
-    let target = target_user.map(|(id, email, created_at)| TargetUser { id, email, created_at });
+    let target = target_user.map(|(id, email, created_at)| TargetUser {
+        id,
+        email,
+        created_at,
+    });
 
     let recent: Vec<(Uuid, Uuid, DateTime<Utc>, i16, DateTime<Utc>)> = if let Some(t) = &target {
         sqlx::query_as(
@@ -693,13 +707,15 @@ async fn admin_sleep_mismatch(
 
     let recent_rows = recent
         .into_iter()
-        .map(|(id, user_id, actual_bedtime, quality_rating, created_at)| SleepRecordRow {
-            id,
-            user_id,
-            bedtime_date: actual_bedtime.date_naive(),
-            quality_rating,
-            created_at,
-        })
+        .map(
+            |(id, user_id, actual_bedtime, quality_rating, created_at)| SleepRecordRow {
+                id,
+                user_id,
+                bedtime_date: actual_bedtime.date_naive(),
+                quality_rating,
+                created_at,
+            },
+        )
         .collect();
 
     let logged_403_ids: Vec<Uuid> = vec![
@@ -723,13 +739,15 @@ async fn admin_sleep_mismatch(
 
     let logged_rows = logged
         .into_iter()
-        .map(|(id, user_id, actual_bedtime, quality_rating, created_at)| SleepRecordRow {
-            id,
-            user_id,
-            bedtime_date: actual_bedtime.date_naive(),
-            quality_rating,
-            created_at,
-        })
+        .map(
+            |(id, user_id, actual_bedtime, quality_rating, created_at)| SleepRecordRow {
+                id,
+                user_id,
+                bedtime_date: actual_bedtime.date_naive(),
+                quality_rating,
+                created_at,
+            },
+        )
         .collect();
 
     let records_created_last_hour: (i64,) = sqlx::query_as(
@@ -838,12 +856,11 @@ async fn admin_sleep_dedup(
     )
     .await;
 
-    let target_user: Option<(Uuid, String, DateTime<Utc>)> = sqlx::query_as(
-        "SELECT id, email, created_at FROM users WHERE email = $1",
-    )
-    .bind(&req.user_email)
-    .fetch_optional(&state.pool)
-    .await?;
+    let target_user: Option<(Uuid, String, DateTime<Utc>)> =
+        sqlx::query_as("SELECT id, email, created_at FROM users WHERE email = $1")
+            .bind(&req.user_email)
+            .fetch_optional(&state.pool)
+            .await?;
 
     let Some((target_id, target_email, target_created_at)) = target_user else {
         return Ok(Json(SleepDedupReport {
@@ -896,12 +913,14 @@ async fn admin_sleep_dedup(
         // The winner is index 0 after the sort.
         let mut sorted: Vec<SleepDedupRecordSnapshot> = candidates
             .into_iter()
-            .map(|(id, created_at, audio_events, phone_pickups)| SleepDedupRecordSnapshot {
-                id,
-                created_at,
-                audio_events,
-                phone_pickups,
-            })
+            .map(
+                |(id, created_at, audio_events, phone_pickups)| SleepDedupRecordSnapshot {
+                    id,
+                    created_at,
+                    audio_events,
+                    phone_pickups,
+                },
+            )
             .collect();
         sorted.sort_by(|a, b| {
             b.audio_events

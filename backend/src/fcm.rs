@@ -219,12 +219,11 @@ impl FcmClient {
         body: &str,
         data: Option<serde_json::Value>,
     ) -> Result<usize, AppError> {
-        let tokens: Vec<(Uuid, String)> = sqlx::query_as(
-            "SELECT id, token FROM device_tokens WHERE user_id = $1",
-        )
-        .bind(user_id)
-        .fetch_all(pool)
-        .await?;
+        let tokens: Vec<(Uuid, String)> =
+            sqlx::query_as("SELECT id, token FROM device_tokens WHERE user_id = $1")
+                .bind(user_id)
+                .fetch_all(pool)
+                .await?;
 
         if tokens.is_empty() {
             tracing::info!(

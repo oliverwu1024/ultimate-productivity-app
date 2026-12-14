@@ -124,13 +124,12 @@ async fn create(
             // if it belongs to this user; otherwise treat as a 409
             // (different user owns this UUID — astronomically unlikely
             // with v4 random UUIDs, but defence-in-depth).
-            let existing: Option<SleepRecord> = sqlx::query_as(
-                "SELECT * FROM sleep_records WHERE id = $1 AND user_id = $2",
-            )
-            .bind(supplied_id)
-            .bind(user_id)
-            .fetch_optional(&state.pool)
-            .await?;
+            let existing: Option<SleepRecord> =
+                sqlx::query_as("SELECT * FROM sleep_records WHERE id = $1 AND user_id = $2")
+                    .bind(supplied_id)
+                    .bind(user_id)
+                    .fetch_optional(&state.pool)
+                    .await?;
             let row = existing.ok_or_else(|| {
                 AppError::new(StatusCode::CONFLICT, "id already exists for another user")
             })?;
@@ -281,7 +280,10 @@ async fn remove(
         .await?;
 
     if result.rows_affected() == 0 {
-        return Err(AppError::new(StatusCode::NOT_FOUND, "Sleep record not found"));
+        return Err(AppError::new(
+            StatusCode::NOT_FOUND,
+            "Sleep record not found",
+        ));
     }
 
     // §v2.16.1 — Audit trail for sleep_record deletions. Lets us answer
@@ -344,9 +346,7 @@ async fn stats(
             let (s, _) = crate::tz::sleep_day_window_utc(&tz_str, this_monday, today);
             (s, now)
         }
-        "last_week" => {
-            crate::tz::sleep_day_window_utc(&tz_str, last_monday, last_sunday_end)
-        }
+        "last_week" => crate::tz::sleep_day_window_utc(&tz_str, last_monday, last_sunday_end),
         "this_month" => {
             let (s, _) = crate::tz::sleep_day_window_utc(&tz_str, first_of_month, today);
             (s, now)
@@ -355,25 +355,30 @@ async fn stats(
             crate::tz::sleep_day_window_utc(&tz_str, first_of_last_month, last_month_end)
         }
         "custom" => {
-            let start_d = params
-                .start
-                .ok_or_else(|| AppError::new(StatusCode::BAD_REQUEST, "start date required for custom range"))?;
-            let end_d = params
-                .end
-                .ok_or_else(|| AppError::new(StatusCode::BAD_REQUEST, "end date required for custom range"))?;
+            let start_d = params.start.ok_or_else(|| {
+                AppError::new(
+                    StatusCode::BAD_REQUEST,
+                    "start date required for custom range",
+                )
+            })?;
+            let end_d = params.end.ok_or_else(|| {
+                AppError::new(
+                    StatusCode::BAD_REQUEST,
+                    "end date required for custom range",
+                )
+            })?;
             crate::tz::sleep_day_window_utc(&tz_str, start_d, end_d)
         }
         _ => (now - chrono::Duration::days(30), now),
     };
 
     // Fetch the user's personal sleep target — applied uniformly across all records in the window.
-    let target_minutes: i32 = sqlx::query_scalar(
-        "SELECT sleep_target_minutes FROM users WHERE id = $1",
-    )
-    .bind(user_id)
-    .fetch_optional(&state.pool)
-    .await?
-    .ok_or_else(|| AppError::new(StatusCode::UNAUTHORIZED, "User not found"))?;
+    let target_minutes: i32 =
+        sqlx::query_scalar("SELECT sleep_target_minutes FROM users WHERE id = $1")
+            .bind(user_id)
+            .fetch_optional(&state.pool)
+            .await?
+            .ok_or_else(|| AppError::new(StatusCode::UNAUTHORIZED, "User not found"))?;
 
     let records = sqlx::query_as::<_, SleepRecord>(
         "SELECT * FROM sleep_records
@@ -434,9 +439,12 @@ async fn stats(
         // record belongs to (e.g. a Tue 02:00 bedtime shows as "Monday"
         // because that's the night it covers). Previously formatted the
         // raw UTC date, which was both timezone-wrong and bucket-wrong.
-        let day = crate::tz::sleep_day_for(r.actual_bedtime, r.recorded_tz.as_deref().unwrap_or(&tz_str))
-            .format("%Y-%m-%d")
-            .to_string();
+        let day = crate::tz::sleep_day_for(
+            r.actual_bedtime,
+            r.recorded_tz.as_deref().unwrap_or(&tz_str),
+        )
+        .format("%Y-%m-%d")
+        .to_string();
         match &best {
             None => best = Some((r.quality_rating, day.clone())),
             Some((q, _)) if r.quality_rating > *q => best = Some((r.quality_rating, day.clone())),

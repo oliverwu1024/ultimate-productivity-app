@@ -64,7 +64,9 @@ impl SleepAudioClipStore {
     /// so the rest of the backend keeps starting — Pro-clip routes simply
     /// 503 until the bucket is created and the env wired up.
     pub async fn try_new() -> Option<Self> {
-        let bucket = env::var("SLEEP_AUDIO_S3_BUCKET").ok().filter(|s| !s.is_empty())?;
+        let bucket = env::var("SLEEP_AUDIO_S3_BUCKET")
+            .ok()
+            .filter(|s| !s.is_empty())?;
         let config = aws_config::load_from_env().await;
         let s3 = s3::Client::new(&config);
         Some(Self { s3, bucket })

@@ -44,25 +44,26 @@ async fn create(
     // before allowing the FK insert. Without this, a malicious client can
     // attach pickups to another user's records.
     if let Some(sleep_id) = input.sleep_record_id {
-        let owns: Option<(Uuid,)> = sqlx::query_as(
-            "SELECT id FROM sleep_records WHERE id = $1 AND user_id = $2",
-        )
-        .bind(sleep_id)
-        .bind(user_id)
-        .fetch_optional(&state.pool)
-        .await?;
+        let owns: Option<(Uuid,)> =
+            sqlx::query_as("SELECT id FROM sleep_records WHERE id = $1 AND user_id = $2")
+                .bind(sleep_id)
+                .bind(user_id)
+                .fetch_optional(&state.pool)
+                .await?;
         if owns.is_none() {
-            return Err(AppError::new(StatusCode::FORBIDDEN, "Invalid sleep_record_id"));
+            return Err(AppError::new(
+                StatusCode::FORBIDDEN,
+                "Invalid sleep_record_id",
+            ));
         }
     }
     if let Some(session_id) = input.session_id {
-        let owns: Option<(Uuid,)> = sqlx::query_as(
-            "SELECT id FROM productivity_sessions WHERE id = $1 AND user_id = $2",
-        )
-        .bind(session_id)
-        .bind(user_id)
-        .fetch_optional(&state.pool)
-        .await?;
+        let owns: Option<(Uuid,)> =
+            sqlx::query_as("SELECT id FROM productivity_sessions WHERE id = $1 AND user_id = $2")
+                .bind(session_id)
+                .bind(user_id)
+                .fetch_optional(&state.pool)
+                .await?;
         if owns.is_none() {
             return Err(AppError::new(StatusCode::FORBIDDEN, "Invalid session_id"));
         }
@@ -131,13 +132,12 @@ async fn batch_create(
 
     // Ownership check against whichever parent was supplied.
     if let Some(sleep_id) = input.sleep_record_id {
-        let owns: Option<(Uuid,)> = sqlx::query_as(
-            "SELECT id FROM sleep_records WHERE id = $1 AND user_id = $2",
-        )
-        .bind(sleep_id)
-        .bind(user_id)
-        .fetch_optional(&state.pool)
-        .await?;
+        let owns: Option<(Uuid,)> =
+            sqlx::query_as("SELECT id FROM sleep_records WHERE id = $1 AND user_id = $2")
+                .bind(sleep_id)
+                .bind(user_id)
+                .fetch_optional(&state.pool)
+                .await?;
         if owns.is_none() {
             return Err(AppError::new(
                 StatusCode::FORBIDDEN,
@@ -146,18 +146,14 @@ async fn batch_create(
         }
     }
     if let Some(session_id) = input.session_id {
-        let owns: Option<(Uuid,)> = sqlx::query_as(
-            "SELECT id FROM productivity_sessions WHERE id = $1 AND user_id = $2",
-        )
-        .bind(session_id)
-        .bind(user_id)
-        .fetch_optional(&state.pool)
-        .await?;
+        let owns: Option<(Uuid,)> =
+            sqlx::query_as("SELECT id FROM productivity_sessions WHERE id = $1 AND user_id = $2")
+                .bind(session_id)
+                .bind(user_id)
+                .fetch_optional(&state.pool)
+                .await?;
         if owns.is_none() {
-            return Err(AppError::new(
-                StatusCode::FORBIDDEN,
-                "Invalid session_id",
-            ));
+            return Err(AppError::new(StatusCode::FORBIDDEN, "Invalid session_id"));
         }
     }
 

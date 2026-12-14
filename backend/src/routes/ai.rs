@@ -352,9 +352,12 @@ async fn aggregate_week(pool: &PgPool, user_id: Uuid) -> Result<WeekSummary, App
     // without needing the shift here. Sleep-talk added 2026-06-06 to
     // close a gap where the data was captured but never reached the AI.
     let audio: (
-        Option<i64>, Option<i64>,
-        Option<i64>, Option<i64>,
-        Option<i64>, Option<i64>,
+        Option<i64>,
+        Option<i64>,
+        Option<i64>,
+        Option<i64>,
+        Option<i64>,
+        Option<i64>,
     ) = sqlx::query_as(
         "SELECT
             COUNT(*) FILTER (WHERE event_type = 'snore')::BIGINT,
@@ -448,7 +451,8 @@ fn render_data_card(s: &WeekSummary) -> String {
     // Focus pickup rows — only render when there were completed sessions
     // AND at least one pickup; otherwise we'd say "0 pickups across 0
     // sessions" which Sonnet sometimes turns into ungrounded coaching.
-    let focus_pickup_section = if s.focus_sessions_completed > 0 && s.focus_phone_pickups_total > 0 {
+    let focus_pickup_section = if s.focus_sessions_completed > 0 && s.focus_phone_pickups_total > 0
+    {
         format!(
             "| Phone pickups during focus | {} times totalling {} min |\n",
             s.focus_phone_pickups_total, s.focus_phone_pickup_minutes,
@@ -654,9 +658,7 @@ async fn call_weekly_insight_model(
     let call_usage = CallUsage {
         input: usage.map(|u| u.input_tokens()).unwrap_or(0) as i64,
         output: usage.map(|u| u.output_tokens()).unwrap_or(0) as i64,
-        cache_read: usage
-            .and_then(|u| u.cache_read_input_tokens())
-            .unwrap_or(0) as i64,
+        cache_read: usage.and_then(|u| u.cache_read_input_tokens()).unwrap_or(0) as i64,
         cache_write: usage
             .and_then(|u| u.cache_write_input_tokens())
             .unwrap_or(0) as i64,
@@ -777,13 +779,12 @@ async fn session_debrief(
 
     // Verify the session belongs to this user. We don't require it to be
     // completed — a user can label a session at any point.
-    let owns: Option<Uuid> = sqlx::query_scalar(
-        "SELECT id FROM productivity_sessions WHERE id = $1 AND user_id = $2",
-    )
-    .bind(session_id)
-    .bind(user_id)
-    .fetch_optional(&state.pool)
-    .await?;
+    let owns: Option<Uuid> =
+        sqlx::query_scalar("SELECT id FROM productivity_sessions WHERE id = $1 AND user_id = $2")
+            .bind(session_id)
+            .bind(user_id)
+            .fetch_optional(&state.pool)
+            .await?;
     if owns.is_none() {
         return Err(AppError::new(StatusCode::NOT_FOUND, "session not found"));
     }
@@ -919,9 +920,7 @@ fit rather than guessing 'other'."
     let call_usage = CallUsage {
         input: usage.map(|u| u.input_tokens()).unwrap_or(0) as i64,
         output: usage.map(|u| u.output_tokens()).unwrap_or(0) as i64,
-        cache_read: usage
-            .and_then(|u| u.cache_read_input_tokens())
-            .unwrap_or(0) as i64,
+        cache_read: usage.and_then(|u| u.cache_read_input_tokens()).unwrap_or(0) as i64,
         cache_write: usage
             .and_then(|u| u.cache_write_input_tokens())
             .unwrap_or(0) as i64,
@@ -1088,11 +1087,7 @@ was on its own terms; do NOT penalise it for being far shorter than the nightly 
         .temperature(0.2)
         .build();
 
-    let mut converse = ai
-        .bedrock()
-        .converse()
-        .model_id(MODEL_HAIKU)
-        .system(system);
+    let mut converse = ai.bedrock().converse().model_id(MODEL_HAIKU).system(system);
     if let Some(dir) = crate::i18n::respond_in_directive(language) {
         converse = converse.system(SystemContentBlock::Text(dir));
     }
@@ -1146,7 +1141,12 @@ fn parse_sleep_rating_line(raw: &str) -> (i32, String) {
     let line = raw.trim().lines().next().unwrap_or("").trim();
     let (rating_part, reasoning_part) = match line.split_once('|') {
         Some((r, why)) => (r.trim(), why.trim()),
-        None => return (3, "AI rating unavailable — based on your session stats.".to_string()),
+        None => {
+            return (
+                3,
+                "AI rating unavailable — based on your session stats.".to_string(),
+            )
+        }
     };
     let rating = rating_part
         .chars()
@@ -1264,10 +1264,7 @@ async fn parse_event(
         ));
     }
     if text.chars().count() > PARSE_TEXT_MAX_CHARS {
-        return Err(AppError::new(
-            StatusCode::BAD_REQUEST,
-            "text is too long",
-        ));
+        return Err(AppError::new(StatusCode::BAD_REQUEST, "text is too long"));
     }
 
     let forced_tool = match input.hint.as_deref() {
@@ -1471,17 +1468,16 @@ async fn call_parse_event_model(
 
     let parsed = match tool_use.name() {
         TOOL_CALENDAR => {
-            let fields: ParsedCalendarFields =
-                serde_json::from_value(input_json).map_err(|e| {
-                    tracing::warn!(
-                        target: "ai.parse_event",
-                        "calendar tool input failed to deserialize: {}", e
-                    );
-                    AppError::new(
-                        StatusCode::UNPROCESSABLE_ENTITY,
-                        "AI returned invalid calendar fields",
-                    )
-                })?;
+            let fields: ParsedCalendarFields = serde_json::from_value(input_json).map_err(|e| {
+                tracing::warn!(
+                    target: "ai.parse_event",
+                    "calendar tool input failed to deserialize: {}", e
+                );
+                AppError::new(
+                    StatusCode::UNPROCESSABLE_ENTITY,
+                    "AI returned invalid calendar fields",
+                )
+            })?;
             ParseEventResponse {
                 kind: "calendar".to_string(),
                 calendar: Some(fields),
@@ -1523,9 +1519,7 @@ async fn call_parse_event_model(
     let call_usage = CallUsage {
         input: usage.map(|u| u.input_tokens()).unwrap_or(0) as i64,
         output: usage.map(|u| u.output_tokens()).unwrap_or(0) as i64,
-        cache_read: usage
-            .and_then(|u| u.cache_read_input_tokens())
-            .unwrap_or(0) as i64,
+        cache_read: usage.and_then(|u| u.cache_read_input_tokens()).unwrap_or(0) as i64,
         cache_write: usage
             .and_then(|u| u.cache_write_input_tokens())
             .unwrap_or(0) as i64,
@@ -1534,9 +1528,7 @@ async fn call_parse_event_model(
     Ok((parsed, call_usage))
 }
 
-fn build_parse_event_tool_config(
-    forced_tool: Option<&str>,
-) -> Result<ToolConfiguration, AppError> {
+fn build_parse_event_tool_config(forced_tool: Option<&str>) -> Result<ToolConfiguration, AppError> {
     let calendar_tool = Tool::ToolSpec(
         ToolSpecification::builder()
             .name(TOOL_CALENDAR)
@@ -1545,7 +1537,9 @@ fn build_parse_event_tool_config(
                  Use this when the user mentions a clock time, a meeting, a class, or any \
                  activity that occupies a contiguous time block.",
             )
-            .input_schema(ToolInputSchema::Json(json_to_document(&calendar_tool_schema())))
+            .input_schema(ToolInputSchema::Json(json_to_document(
+                &calendar_tool_schema(),
+            )))
             .build()
             .map_err(|e| {
                 tracing::error!("calendar tool build failed: {}", e);
@@ -1561,7 +1555,9 @@ fn build_parse_event_tool_config(
                  Use this for tasks the user wants to remember to do by a certain day \
                  (errands, chores, study items without a scheduled block).",
             )
-            .input_schema(ToolInputSchema::Json(json_to_document(&checklist_tool_schema())))
+            .input_schema(ToolInputSchema::Json(json_to_document(
+                &checklist_tool_schema(),
+            )))
             .build()
             .map_err(|e| {
                 tracing::error!("checklist tool build failed: {}", e);
@@ -2018,10 +2014,7 @@ pub(crate) async fn run_anomaly_check_for_user(
     })
 }
 
-async fn fetch_cached_anomaly(
-    pool: &PgPool,
-    user_id: Uuid,
-) -> Result<Option<AiInsight>, AppError> {
+async fn fetch_cached_anomaly(pool: &PgPool, user_id: Uuid) -> Result<Option<AiInsight>, AppError> {
     let cutoff = Utc::now() - Duration::hours(ANOMALY_CACHE_HOURS);
     let row = sqlx::query_as::<_, AiInsight>(
         "SELECT * FROM ai_insights
@@ -2063,8 +2056,8 @@ async fn get_latest_anomaly(
             // alert=false rows), so the row's presence already implies
             // active alert. Still parse `source_data` defensively so a
             // missing/corrupt blob falls back to `row.content`.
-            let verdict: AnomalyVerdict =
-                serde_json::from_value(row.source_data.clone()).unwrap_or(AnomalyVerdict {
+            let verdict: AnomalyVerdict = serde_json::from_value(row.source_data.clone())
+                .unwrap_or(AnomalyVerdict {
                     alert: true,
                     reason: row.content.clone(),
                 });
@@ -2152,16 +2145,16 @@ async fn aggregate_daily(pool: &PgPool, user_id: Uuid) -> Result<Vec<DailyMetric
         .into_iter()
         .map(|(d, m, q, p)| (d, (m.map(|x| x.round() as i64), q, p)))
         .collect();
-    let focus_map: std::collections::HashMap<_, _> =
-        focus.into_iter().map(|(d, m)| (d, m.unwrap_or(0))).collect();
+    let focus_map: std::collections::HashMap<_, _> = focus
+        .into_iter()
+        .map(|(d, m)| (d, m.unwrap_or(0)))
+        .collect();
 
     let mut out = Vec::with_capacity(ANOMALY_LOOKBACK_DAYS as usize);
     for offset in 0..ANOMALY_LOOKBACK_DAYS {
         let day = start + Duration::days(offset);
-        let (sleep_minutes, quality, pickups) = sleep_map
-            .get(&day)
-            .cloned()
-            .unwrap_or((None, None, None));
+        let (sleep_minutes, quality, pickups) =
+            sleep_map.get(&day).cloned().unwrap_or((None, None, None));
         out.push(DailyMetric {
             date: day,
             sleep_minutes,
@@ -2328,9 +2321,7 @@ async fn call_anomaly_model(
     let call_usage = CallUsage {
         input: usage.map(|u| u.input_tokens()).unwrap_or(0) as i64,
         output: usage.map(|u| u.output_tokens()).unwrap_or(0) as i64,
-        cache_read: usage
-            .and_then(|u| u.cache_read_input_tokens())
-            .unwrap_or(0) as i64,
+        cache_read: usage.and_then(|u| u.cache_read_input_tokens()).unwrap_or(0) as i64,
         cache_write: usage
             .and_then(|u| u.cache_write_input_tokens())
             .unwrap_or(0) as i64,
@@ -2689,19 +2680,17 @@ async fn chat_reset(
     // New empty conversation row — the next /chat/messages POST will use it
     // because it's the latest by updated_at. Prior conversations stay in
     // the DB for audit / future "history" UX, just inactive.
-    let id: Uuid = sqlx::query_scalar(
-        "INSERT INTO ai_conversations (user_id) VALUES ($1) RETURNING id",
-    )
-    .bind(user_id)
-    .fetch_one(&state.pool)
-    .await?;
-    Ok(Json(ChatResetResponse { conversation_id: id }))
+    let id: Uuid =
+        sqlx::query_scalar("INSERT INTO ai_conversations (user_id) VALUES ($1) RETURNING id")
+            .bind(user_id)
+            .fetch_one(&state.pool)
+            .await?;
+    Ok(Json(ChatResetResponse {
+        conversation_id: id,
+    }))
 }
 
-async fn ensure_active_conversation(
-    pool: &PgPool,
-    user_id: Uuid,
-) -> Result<Uuid, AppError> {
+async fn ensure_active_conversation(pool: &PgPool, user_id: Uuid) -> Result<Uuid, AppError> {
     if let Some(id) = sqlx::query_scalar::<_, Uuid>(
         "SELECT id FROM ai_conversations
           WHERE user_id = $1
@@ -2714,12 +2703,11 @@ async fn ensure_active_conversation(
     {
         return Ok(id);
     }
-    let id: Uuid = sqlx::query_scalar(
-        "INSERT INTO ai_conversations (user_id) VALUES ($1) RETURNING id",
-    )
-    .bind(user_id)
-    .fetch_one(pool)
-    .await?;
+    let id: Uuid =
+        sqlx::query_scalar("INSERT INTO ai_conversations (user_id) VALUES ($1) RETURNING id")
+            .bind(user_id)
+            .fetch_one(pool)
+            .await?;
     Ok(id)
 }
 
@@ -2812,10 +2800,7 @@ async fn call_chat_model(
             .build()
             .map_err(|e| {
                 tracing::error!("chat history message build failed: {}", e);
-                AppError::new(
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    "AI request build failed",
-                )
+                AppError::new(StatusCode::INTERNAL_SERVER_ERROR, "AI request build failed")
             })?;
         messages.push(msg);
     }
@@ -2871,9 +2856,7 @@ async fn call_chat_model(
     let call_usage = CallUsage {
         input: usage.map(|u| u.input_tokens()).unwrap_or(0) as i64,
         output: usage.map(|u| u.output_tokens()).unwrap_or(0) as i64,
-        cache_read: usage
-            .and_then(|u| u.cache_read_input_tokens())
-            .unwrap_or(0) as i64,
+        cache_read: usage.and_then(|u| u.cache_read_input_tokens()).unwrap_or(0) as i64,
         cache_write: usage
             .and_then(|u| u.cache_write_input_tokens())
             .unwrap_or(0) as i64,
@@ -3156,9 +3139,7 @@ async fn call_chat_model_with_tools(
         let usage = response.usage();
         let in_t = usage.map(|u| u.input_tokens()).unwrap_or(0) as i64;
         let out_t = usage.map(|u| u.output_tokens()).unwrap_or(0) as i64;
-        let cache_read = usage
-            .and_then(|u| u.cache_read_input_tokens())
-            .unwrap_or(0) as i64;
+        let cache_read = usage.and_then(|u| u.cache_read_input_tokens()).unwrap_or(0) as i64;
         let cache_write = usage
             .and_then(|u| u.cache_write_input_tokens())
             .unwrap_or(0) as i64;
@@ -3272,10 +3253,7 @@ async fn call_chat_model_with_tools(
         }
         let result_msg = result_msg_builder.build().map_err(|e| {
             tracing::error!("chat tool result message build failed: {}", e);
-            AppError::new(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "AI request build failed",
-            )
+            AppError::new(StatusCode::INTERNAL_SERVER_ERROR, "AI request build failed")
         })?;
         messages.push(result_msg);
         // Loop again so the model can use the tool results.
@@ -3560,7 +3538,6 @@ async fn build_context_card(
     // the user sees on the Dashboard / Sleep tab; otherwise Coach can
     // quote a different "this week" number than the cards.
     use chrono::Datelike;
-    let today_local = today_local; // already computed above
     let days_since_monday = today_local.weekday().num_days_from_monday() as i64;
     let this_monday = today_local - chrono::Duration::days(days_since_monday);
     let week_start_utc = this_monday.and_hms_opt(0, 0, 0).unwrap().and_utc();
@@ -3755,10 +3732,12 @@ async fn run_chat_tool(
             handle_propose_calendar_event(state, user_id, &tool_use_id, &tool_name, &input).await
         }
         TOOL_GET_SLEEP_PERIOD => {
-            handle_get_sleep_period(state, user_id, &tool_use_id, &tool_name, &input, now_local).await
+            handle_get_sleep_period(state, user_id, &tool_use_id, &tool_name, &input, now_local)
+                .await
         }
         TOOL_GET_FOCUS_PERIOD => {
-            handle_get_focus_period(state, user_id, &tool_use_id, &tool_name, &input, now_local).await
+            handle_get_focus_period(state, user_id, &tool_use_id, &tool_name, &input, now_local)
+                .await
         }
         TOOL_GET_FOCUS_SESSION_DETAIL => {
             handle_get_focus_session_detail(state, user_id, &tool_use_id, &tool_name, &input).await
@@ -3766,9 +3745,7 @@ async fn run_chat_tool(
         TOOL_LOG_SLEEP_RECORD => {
             handle_log_sleep_record(state, user_id, &tool_use_id, &tool_name, &input).await
         }
-        TOOL_CREATE_ALARM => {
-            handle_propose_alarm(&tool_use_id, &tool_name, &input).await
-        }
+        TOOL_CREATE_ALARM => handle_propose_alarm(&tool_use_id, &tool_name, &input).await,
         TOOL_GET_SLEEP_AUDIO_EVENTS => {
             handle_get_sleep_audio_events(state, user_id, &tool_use_id, &tool_name, &input).await
         }
@@ -3859,22 +3836,24 @@ async fn handle_get_sleep_history(
     .map_err(|e| format!("db error: {}", e))?;
     let serializable: Vec<_> = rows
         .iter()
-        .map(|(id, bed, wake, q, p, snore, cough, sleep_talk, rtz, is_nap)| {
-            let z = anchor_tz(rtz, tz);
-            let mins = wake.signed_duration_since(*bed).num_minutes().max(0);
-            json!({
-                "id": id,
-                "bedtime": coach_local(bed, &z).to_rfc3339(),
-                "wake_time": coach_local(wake, &z).to_rfc3339(),
-                "duration_minutes": mins,
-                "quality": q,
-                "phone_pickups": p,
-                "snore_events": snore,
-                "cough_events": cough,
-                "sleep_talk_events": sleep_talk,
-                "is_nap": is_nap,
-            })
-        })
+        .map(
+            |(id, bed, wake, q, p, snore, cough, sleep_talk, rtz, is_nap)| {
+                let z = anchor_tz(rtz, tz);
+                let mins = wake.signed_duration_since(*bed).num_minutes().max(0);
+                json!({
+                    "id": id,
+                    "bedtime": coach_local(bed, &z).to_rfc3339(),
+                    "wake_time": coach_local(wake, &z).to_rfc3339(),
+                    "duration_minutes": mins,
+                    "quality": q,
+                    "phone_pickups": p,
+                    "snore_events": snore,
+                    "cough_events": cough,
+                    "sleep_talk_events": sleep_talk,
+                    "is_nap": is_nap,
+                })
+            },
+        )
         .collect();
     let payload = json!({ "days": days, "records": serializable }).to_string();
     let summary = if rows.is_empty() {
@@ -4290,14 +4269,7 @@ async fn handle_get_checklist(
     let date: chrono::NaiveDate = date_s
         .parse()
         .map_err(|_| format!("bad date: {}", date_s))?;
-    let rows: Vec<(
-        Uuid,
-        String,
-        Option<String>,
-        i16,
-        bool,
-        Option<i32>,
-    )> = sqlx::query_as(
+    let rows: Vec<(Uuid, String, Option<String>, i16, bool, Option<i32>)> = sqlx::query_as(
         "SELECT id, title, description, priority, completed, estimated_minutes
            FROM checklist_items
           WHERE user_id = $1 AND due_date = $2
@@ -4378,9 +4350,10 @@ async fn handle_create_checklist_item(
     .await
     .map_err(|e| format!("db error: {}", e))?;
 
-    state
-        .events
-        .publish(user_id, crate::event_bus::SyncEvent::ChecklistCreated(item.clone()));
+    state.events.publish(
+        user_id,
+        crate::event_bus::SyncEvent::ChecklistCreated(item.clone()),
+    );
 
     let payload = json!({
         "created_id": item.id,
@@ -4420,9 +4393,7 @@ async fn handle_complete_checklist_item(
         .get("item_id")
         .and_then(|v| v.as_str())
         .ok_or_else(|| "missing item_id".to_string())?;
-    let item_id: Uuid = id_s
-        .parse()
-        .map_err(|_| format!("bad item_id: {}", id_s))?;
+    let item_id: Uuid = id_s.parse().map_err(|_| format!("bad item_id: {}", id_s))?;
     let item: Option<crate::models::checklist::ChecklistItem> = sqlx::query_as(
         "UPDATE checklist_items
             SET completed = TRUE, completed_at = NOW(), updated_at = NOW()
@@ -4435,9 +4406,10 @@ async fn handle_complete_checklist_item(
     .await
     .map_err(|e| format!("db error: {}", e))?;
     let item = item.ok_or_else(|| format!("no checklist item with id {}", id_s))?;
-    state
-        .events
-        .publish(user_id, crate::event_bus::SyncEvent::ChecklistUpdated(item.clone()));
+    state.events.publish(
+        user_id,
+        crate::event_bus::SyncEvent::ChecklistUpdated(item.clone()),
+    );
     let payload = json!({
         "completed_id": item.id,
         "title": item.title,
@@ -4530,13 +4502,19 @@ async fn handle_log_sleep_record(
         .get("actual_bedtime")
         .and_then(|v| v.as_str())
         .ok_or_else(|| "missing actual_bedtime".to_string())
-        .and_then(|s| chrono::DateTime::parse_from_rfc3339(s).map_err(|e| format!("bad actual_bedtime: {}", e)))?
+        .and_then(|s| {
+            chrono::DateTime::parse_from_rfc3339(s)
+                .map_err(|e| format!("bad actual_bedtime: {}", e))
+        })?
         .with_timezone(&Utc);
     let actual_wake_time: chrono::DateTime<Utc> = input
         .get("actual_wake_time")
         .and_then(|v| v.as_str())
         .ok_or_else(|| "missing actual_wake_time".to_string())
-        .and_then(|s| chrono::DateTime::parse_from_rfc3339(s).map_err(|e| format!("bad actual_wake_time: {}", e)))?
+        .and_then(|s| {
+            chrono::DateTime::parse_from_rfc3339(s)
+                .map_err(|e| format!("bad actual_wake_time: {}", e))
+        })?
         .with_timezone(&Utc);
     if actual_wake_time <= actual_bedtime {
         return Err("actual_wake_time must be after actual_bedtime".to_string());
@@ -4569,13 +4547,12 @@ async fn handle_log_sleep_record(
     // The `preferences` JSONB blob carries the keys when the user has set
     // them via the Sleep tab's preferences screen; fall back to 23:00 /
     // 07:00 when the user hasn't customised them yet.
-    let prefs: Option<serde_json::Value> = sqlx::query_scalar(
-        "SELECT preferences FROM users WHERE id = $1",
-    )
-    .bind(user_id)
-    .fetch_optional(&state.pool)
-    .await
-    .map_err(|e| format!("db error reading prefs: {}", e))?;
+    let prefs: Option<serde_json::Value> =
+        sqlx::query_scalar("SELECT preferences FROM users WHERE id = $1")
+            .bind(user_id)
+            .fetch_optional(&state.pool)
+            .await
+            .map_err(|e| format!("db error reading prefs: {}", e))?;
     let (target_bedtime, target_wake_time) = extract_sleep_targets(prefs.as_ref());
 
     // §tz-anchor — stamp the recording tz (current tz at log time) so the
@@ -4605,12 +4582,16 @@ async fn handle_log_sleep_record(
     .await
     .map_err(|e| format!("db error: {}", e))?;
 
-    state
-        .events
-        .publish(user_id, crate::event_bus::SyncEvent::SleepCreated(record.clone()));
+    state.events.publish(
+        user_id,
+        crate::event_bus::SyncEvent::SleepCreated(record.clone()),
+    );
 
     let tz = crate::tz::parse_tz(&recorded_tz);
-    let minutes = actual_wake_time.signed_duration_since(actual_bedtime).num_minutes().max(0);
+    let minutes = actual_wake_time
+        .signed_duration_since(actual_bedtime)
+        .num_minutes()
+        .max(0);
     let h = minutes / 60;
     let m = minutes % 60;
     let payload = json!({
@@ -4650,7 +4631,9 @@ async fn handle_log_sleep_record(
 /// screen writes. Falls back to 23:00 / 07:00 if either is missing or
 /// unparseable — the user can re-set their proper targets on the Sleep
 /// tab, and this default keeps the row valid in the meantime.
-fn extract_sleep_targets(prefs: Option<&serde_json::Value>) -> (chrono::NaiveTime, chrono::NaiveTime) {
+fn extract_sleep_targets(
+    prefs: Option<&serde_json::Value>,
+) -> (chrono::NaiveTime, chrono::NaiveTime) {
     let default_bed = chrono::NaiveTime::from_hms_opt(23, 0, 0).unwrap();
     let default_wake = chrono::NaiveTime::from_hms_opt(7, 0, 0).unwrap();
     let Some(obj) = prefs.and_then(|v| v.as_object()) else {
@@ -4662,7 +4645,10 @@ fn extract_sleep_targets(prefs: Option<&serde_json::Value>) -> (chrono::NaiveTim
             .and_then(|s| chrono::NaiveTime::parse_from_str(s, "%H:%M").ok())
             .unwrap_or(fallback)
     };
-    (parse("target_bedtime", default_bed), parse("target_wake_time", default_wake))
+    (
+        parse("target_bedtime", default_bed),
+        parse("target_wake_time", default_wake),
+    )
 }
 
 /// Propose an alarm — server NEVER writes here. Validates the shape, then
@@ -4724,12 +4710,19 @@ async fn handle_propose_alarm(
     };
 
     let summary = if days_of_week == 0 {
-        format!("Proposed: {} alarm one-shot ({})", trigger_time_local, mission_kind)
+        format!(
+            "Proposed: {} alarm one-shot ({})",
+            trigger_time_local, mission_kind
+        )
     } else {
         format!(
             "Proposed: {} alarm ({} repeats, {})",
             trigger_time_local,
-            days_arr.iter().filter_map(|v| v.as_str()).collect::<Vec<_>>().join("/"),
+            days_arr
+                .iter()
+                .filter_map(|v| v.as_str())
+                .collect::<Vec<_>>()
+                .join("/"),
             mission_kind,
         )
     };
@@ -4779,10 +4772,26 @@ fn calendar_period_bounds(
         .ok_or("invalid first-of-last-month")?;
 
     let (start_date, end_date, label) = match period {
-        "this_week" => (this_monday, today, format!("this week ({}..{})", this_monday, today)),
-        "last_week" => (last_monday, last_sunday, format!("last week ({}..{})", last_monday, last_sunday)),
-        "this_month" => (first_of_month, today, format!("this month ({}..{})", first_of_month, today)),
-        "last_month" => (first_of_last_month, last_month_end, format!("last month ({}..{})", first_of_last_month, last_month_end)),
+        "this_week" => (
+            this_monday,
+            today,
+            format!("this week ({}..{})", this_monday, today),
+        ),
+        "last_week" => (
+            last_monday,
+            last_sunday,
+            format!("last week ({}..{})", last_monday, last_sunday),
+        ),
+        "this_month" => (
+            first_of_month,
+            today,
+            format!("this month ({}..{})", first_of_month, today),
+        ),
+        "last_month" => (
+            first_of_last_month,
+            last_month_end,
+            format!("last month ({}..{})", first_of_last_month, last_month_end),
+        ),
         other => return Err(format!("unknown period: {}", other)),
     };
     let start = start_date.and_hms_opt(0, 0, 0).unwrap().and_utc();
@@ -4848,7 +4857,11 @@ async fn handle_get_sleep_period(
         .iter()
         .map(|r| r.2.signed_duration_since(r.1).num_minutes().max(0))
         .sum();
-    let avg_minutes: i64 = if night_count > 0 { total_minutes / night_count as i64 } else { 0 };
+    let avg_minutes: i64 = if night_count > 0 {
+        total_minutes / night_count as i64
+    } else {
+        0
+    };
     let avg_quality: f64 = if night_count > 0 {
         nights.iter().map(|r| r.3 as f64).sum::<f64>() / night_count as f64
     } else {
@@ -4861,29 +4874,32 @@ async fn handle_get_sleep_period(
     let sleep_talk_total: i64 = nights.iter().map(|r| r.7).sum();
     let serializable: Vec<_> = rows
         .iter()
-        .map(|(id, bed, wake, q, p, snore, cough, sleep_talk, rtz, is_nap)| {
-            let z = anchor_tz(rtz, tz);
-            let mins = wake.signed_duration_since(*bed).num_minutes().max(0);
-            json!({
-                "id": id,
-                "bedtime": coach_local(bed, &z).to_rfc3339(),
-                "wake_time": coach_local(wake, &z).to_rfc3339(),
-                "duration_minutes": mins,
-                "quality": q,
-                "phone_pickups": p,
-                "snore_events": snore,
-                "cough_events": cough,
-                "sleep_talk_events": sleep_talk,
-                "is_nap": is_nap,
-            })
-        })
+        .map(
+            |(id, bed, wake, q, p, snore, cough, sleep_talk, rtz, is_nap)| {
+                let z = anchor_tz(rtz, tz);
+                let mins = wake.signed_duration_since(*bed).num_minutes().max(0);
+                json!({
+                    "id": id,
+                    "bedtime": coach_local(bed, &z).to_rfc3339(),
+                    "wake_time": coach_local(wake, &z).to_rfc3339(),
+                    "duration_minutes": mins,
+                    "quality": q,
+                    "phone_pickups": p,
+                    "snore_events": snore,
+                    "cough_events": cough,
+                    "sleep_talk_events": sleep_talk,
+                    "is_nap": is_nap,
+                })
+            },
+        )
         .collect();
     // Friendly empty payload — model can quote "no records in last month"
     // instead of falling back to a different period silently.
-    let note = if count == 0 {
-        format!("No sleep records logged in {}.", label)
-    } else {
-        format!(
+    let note =
+        if count == 0 {
+            format!("No sleep records logged in {}.", label)
+        } else {
+            format!(
             "{} nights logged in {}{}. avg duration {}h{:02}, avg quality {:.1}/5 (nights only).",
             night_count,
             label,
@@ -4896,7 +4912,7 @@ async fn handle_get_sleep_period(
             avg_minutes % 60,
             avg_quality,
         )
-    };
+        };
     let payload = json!({
         "period": period,
         "label": label,
@@ -5000,7 +5016,11 @@ async fn handle_get_focus_period(
             summary: if total_sessions == 0 {
                 format!("No focus sessions in {}", period.replace('_', " "))
             } else {
-                format!("Pulled {} sessions for {}", total_sessions, period.replace('_', " "))
+                format!(
+                    "Pulled {} sessions for {}",
+                    total_sessions,
+                    period.replace('_', " ")
+                )
             },
             committed: false,
             committed_resource: None,

@@ -18,10 +18,7 @@ pub fn router() -> Router<AppState> {
         .route("/checklist", post(create).get(list))
         .route("/checklist/today", get(today))
         .route("/checklist/bulk", post(bulk_create))
-        .route(
-            "/checklist/:id",
-            get(get_one).put(update).delete(remove),
-        )
+        .route("/checklist/:id", get(get_one).put(update).delete(remove))
         .route("/checklist/:id/complete", post(complete))
         .route("/checklist/:id/uncomplete", post(uncomplete))
         // §024 per-day completion log for recurring items. The legacy
@@ -29,10 +26,7 @@ pub fn router() -> Router<AppState> {
         // know about a specific day, so a recurring task ticked on Tue
         // would silently un-tick Mon's stamp. These routes operate on
         // checklist_completions, one row per (item, epoch_day).
-        .route(
-            "/checklist/:id/complete-on/:epoch_day",
-            post(complete_on),
-        )
+        .route("/checklist/:id/complete-on/:epoch_day", post(complete_on))
         .route(
             "/checklist/:id/uncomplete-on/:epoch_day",
             post(uncomplete_on),
@@ -104,11 +98,11 @@ async fn fetch_one_for_user(
     sqlx::query_as::<_, ChecklistItem>(select_with_completions!(
         "WHERE ci.id = $1 AND ci.user_id = $2"
     ))
-        .bind(id)
-        .bind(user_id)
-        .fetch_optional(pool)
-        .await?
-        .ok_or_else(|| AppError::new(StatusCode::NOT_FOUND, "Checklist item not found"))
+    .bind(id)
+    .bind(user_id)
+    .fetch_optional(pool)
+    .await?
+    .ok_or_else(|| AppError::new(StatusCode::NOT_FOUND, "Checklist item not found"))
 }
 
 async fn create(
@@ -165,12 +159,12 @@ async fn list(
             "WHERE ci.user_id = $1 AND ci.due_date BETWEEN $2 AND $3 AND ci.completed = $4 \
              ORDER BY ci.due_date ASC, ci.priority DESC, ci.created_at ASC"
         ))
-            .bind(user_id)
-            .bind(start)
-            .bind(end)
-            .bind(completed)
-            .fetch_all(&state.pool)
-            .await?
+        .bind(user_id)
+        .bind(start)
+        .bind(end)
+        .bind(completed)
+        .fetch_all(&state.pool)
+        .await?
     } else {
         // §recurring-always-listed — Recurring items are keyed by their
         // due_date = series START date, but they render on every matching
@@ -186,11 +180,11 @@ async fn list(
              AND (ci.due_date BETWEEN $2 AND $3 OR ci.recurrence_days_mask <> 0) \
              ORDER BY ci.due_date ASC, ci.priority DESC, ci.created_at ASC"
         ))
-            .bind(user_id)
-            .bind(start)
-            .bind(end)
-            .fetch_all(&state.pool)
-            .await?
+        .bind(user_id)
+        .bind(start)
+        .bind(end)
+        .fetch_all(&state.pool)
+        .await?
     };
 
     Ok(Json(items))
@@ -209,10 +203,10 @@ async fn today(
         "WHERE ci.user_id = $1 AND ci.due_date = $2 \
          ORDER BY ci.completed ASC, ci.priority DESC, ci.created_at ASC"
     ))
-        .bind(user_id)
-        .bind(today)
-        .fetch_all(&state.pool)
-        .await?;
+    .bind(user_id)
+    .bind(today)
+    .fetch_all(&state.pool)
+    .await?;
 
     Ok(Json(items))
 }
@@ -421,13 +415,11 @@ async fn complete_on(
     .await?;
 
     // Bump updated_at so sync-pulls notice the change.
-    sqlx::query(
-        "UPDATE checklist_items SET updated_at = NOW() WHERE id = $1 AND user_id = $2",
-    )
-    .bind(id)
-    .bind(user_id)
-    .execute(&state.pool)
-    .await?;
+    sqlx::query("UPDATE checklist_items SET updated_at = NOW() WHERE id = $1 AND user_id = $2")
+        .bind(id)
+        .bind(user_id)
+        .execute(&state.pool)
+        .await?;
 
     let item = fetch_one_for_user(&state.pool, id, user_id).await?;
 
@@ -463,21 +455,17 @@ async fn uncomplete_on(
         ));
     }
 
-    sqlx::query(
-        "DELETE FROM checklist_completions WHERE item_id = $1 AND epoch_day = $2",
-    )
-    .bind(id)
-    .bind(epoch_day)
-    .execute(&state.pool)
-    .await?;
+    sqlx::query("DELETE FROM checklist_completions WHERE item_id = $1 AND epoch_day = $2")
+        .bind(id)
+        .bind(epoch_day)
+        .execute(&state.pool)
+        .await?;
 
-    sqlx::query(
-        "UPDATE checklist_items SET updated_at = NOW() WHERE id = $1 AND user_id = $2",
-    )
-    .bind(id)
-    .bind(user_id)
-    .execute(&state.pool)
-    .await?;
+    sqlx::query("UPDATE checklist_items SET updated_at = NOW() WHERE id = $1 AND user_id = $2")
+        .bind(id)
+        .bind(user_id)
+        .execute(&state.pool)
+        .await?;
 
     let item = fetch_one_for_user(&state.pool, id, user_id).await?;
 
@@ -502,7 +490,10 @@ async fn remove(
         .await?;
 
     if result.rows_affected() == 0 {
-        return Err(AppError::new(StatusCode::NOT_FOUND, "Checklist item not found"));
+        return Err(AppError::new(
+            StatusCode::NOT_FOUND,
+            "Checklist item not found",
+        ));
     }
 
     state
