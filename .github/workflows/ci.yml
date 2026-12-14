@@ -222,6 +222,22 @@ jobs:
         run: npx oxlint src
       - name: tsc + vite build
         run: npm run build
+      # Hard gate: pure-logic unit tests (checklist rules, sleep-day, calendar
+      # helpers, stats) — must stay in step with Android and the backend.
+      - name: unit tests (vitest)
+        run: npm test
+      # Hard gate: browser flows against a mocked API (no backend needed).
+      - name: install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - name: e2e (playwright)
+        run: npm run test:e2e
+      - name: upload Playwright traces on failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-traces
+          path: web-app/test-results/
+          retention-days: 7
       # Hard gate: every locale catalog has exactly the English key set.
       - name: i18n catalog parity
         run: |
