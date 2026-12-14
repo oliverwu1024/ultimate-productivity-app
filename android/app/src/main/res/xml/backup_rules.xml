@@ -6,4 +6,10 @@
 <full-backup-content>
     <exclude domain="file" path="datastore/auth_prefs.preferences_pb" />
     <exclude domain="database" path="productivity_db" />
+    <exclude domain="sharedpref" path="auth_prefs_v2.xml" />
+    <exclude domain="sharedpref" path="db_security_v1.xml" />
+    <exclude domain="sharedpref" path="secure_auth_prefs_v2.xml" />
+    <exclude domain="sharedpref" path="secure_auth_prefs_v2_keyset.xml" />
+    <exclude domain="sharedpref" path="secure_db_security_v1.xml" />
+    <exclude domain="sharedpref" path="secure_db_security_v1_keyset.xml" />
 </full-backup-content>

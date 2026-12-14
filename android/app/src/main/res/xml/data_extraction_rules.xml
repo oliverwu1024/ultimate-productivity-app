@@ -1,14 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Android 12+ backup/restore rules. allowBackup is false so these are
      belt-and-braces. Cloud backup and device-to-device transfer both exclude
-     auth tokens and the local productivity DB. -->
+     auth tokens and the local productivity DB. The secure prefs are excluded
+     too: they're encrypted with Android Keystore keys that never leave this
+     device, so a copy on another phone can't be decrypted. Note that on
+     Android 12+ allowBackup="false" does NOT stop device-to-device transfer,
+     so the device-transfer excludes here are load-bearing. -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="file" path="datastore/auth_prefs.preferences_pb" />
         <exclude domain="database" path="productivity_db" />
+        <exclude domain="sharedpref" path="auth_prefs_v2.xml" />
+        <exclude domain="sharedpref" path="db_security_v1.xml" />
+        <exclude domain="sharedpref" path="secure_auth_prefs_v2.xml" />
+        <exclude domain="sharedpref" path="secure_auth_prefs_v2_keyset.xml" />
+        <exclude domain="sharedpref" path="secure_db_security_v1.xml" />
+        <exclude domain="sharedpref" path="secure_db_security_v1_keyset.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="file" path="datastore/auth_prefs.preferences_pb" />
         <exclude domain="database" path="productivity_db" />
+        <exclude domain="sharedpref" path="auth_prefs_v2.xml" />
+        <exclude domain="sharedpref" path="db_security_v1.xml" />
+        <exclude domain="sharedpref" path="secure_auth_prefs_v2.xml" />
+        <exclude domain="sharedpref" path="secure_auth_prefs_v2_keyset.xml" />
+        <exclude domain="sharedpref" path="secure_db_security_v1.xml" />
+        <exclude domain="sharedpref" path="secure_db_security_v1_keyset.xml" />
     </device-transfer>
 </data-extraction-rules>

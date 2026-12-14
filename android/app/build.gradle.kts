@@ -140,11 +140,15 @@ dependencies {
     // DataStore (still used by other prefs; auth tokens moved to EncryptedSharedPreferences)
     implementation("androidx.datastore:datastore-preferences:1.1.1")
 
-    // Encrypted prefs for auth tokens — Keystore-backed AEAD via Tink.
+    // Auth tokens + DB passphrase: Tink AEAD, keyset wrapped by an Android
+    // Keystore key (util/secure/SecureStore.kt).
+    implementation("com.google.crypto.tink:tink-android:1.24.0")
+    // Deprecated; only util/secure/LegacyEncryptedPrefs.kt uses it, to read
+    // pre-v2.23 data once. Remove with that file in a later release.
     implementation("androidx.security:security-crypto:1.1.0")
 
     // SQLCipher: encrypts the entire Room DB file at rest. Passphrase is stored
-    // in EncryptedSharedPreferences (Keystore-rooted), so it never lives in
+    // in SecureStore (Keystore-rooted), so it never lives in
     // plaintext on disk.
     implementation("net.zetetic:sqlcipher-android:4.20.0")
     implementation("androidx.sqlite:sqlite:2.7.0")
