@@ -1,6 +1,6 @@
 {
-  "versionCode": 153,
-  "versionName": "2.23.0",
-  "url": "https://ultiqapp.com/ultiq.2.23.0.apk",
-  "releaseNotes": "Under the hood: updated Android toolchain and libraries, and your sign-in and local database key now use a newer encryption library (moved over automatically)."
+  "versionCode": 154,
+  "versionName": "2.23.1",
+  "url": "https://ultiqapp.com/ultiq.2.23.1.apk",
+  "releaseNotes": "Sleep sound clips no longer auto-play the next clip when one finishes. The Mission photos button now sits above your alarms. Plus library updates."
 }

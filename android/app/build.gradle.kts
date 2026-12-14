@@ -26,8 +26,8 @@ android {
         applicationId = "com.ultiq.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 153
-        versionName = "2.23.0"
+        versionCode = 154
+        versionName = "2.23.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
