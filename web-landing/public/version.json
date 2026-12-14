@@ -1,6 +1,6 @@
 {
-  "versionCode": 151,
-  "versionName": "2.22.12",
-  "url": "https://ultiqapp.com/ultiq.2.22.12.apk",
-  "releaseNotes": "Photo-mission fix: deleting a photo that an alarm uses now shows \"Photo missing\" on that alarm straight away, instead of the old thumbnail."
+  "versionCode": 152,
+  "versionName": "2.22.13",
+  "url": "https://ultiqapp.com/ultiq.2.22.13.apk",
+  "releaseNotes": "Sleep-talk fix: a bedtime story or song playing on your phone is no longer logged as sleep-talk. Plus library updates."
 }
