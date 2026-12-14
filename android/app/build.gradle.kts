@@ -124,7 +124,7 @@ dependencies {
 
     // Room
     implementation("androidx.room:room-runtime:2.8.5")
-    implementation("androidx.room:room-ktx:2.8.4")
+    implementation("androidx.room:room-ktx:2.8.5")
     ksp("androidx.room:room-compiler:2.8.5")
 
     // Retrofit
@@ -157,7 +157,7 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
 
     // WorkManager
-    implementation("androidx.work:work-runtime-ktx:2.11.2")
+    implementation("androidx.work:work-runtime-ktx:2.12.0")
 
     // Vico charting
     implementation("com.patrykandpatrick.vico:compose-m3:2.0.3")
@@ -176,7 +176,7 @@ dependencies {
     // the messaging library (we don't use Auth, Firestore, Crashlytics, etc).
     // BoM 34.x merged the `-ktx` Kotlin extensions into the main artefact,
     // so we depend on `firebase-messaging` (no -ktx suffix).
-    implementation(platform("com.google.firebase:firebase-bom:34.17.0"))
+    implementation(platform("com.google.firebase:firebase-bom:35.3.0"))
     implementation("com.google.firebase:firebase-messaging")
 
     // Lets us `.await()` Firebase's Task<T> results inside suspend functions
