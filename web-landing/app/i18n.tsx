@@ -1,7 +1,7 @@
 "use client";
 
-// Client-side i18n for the landing page. Mirrors the web-dashboard's
-// conventions (src/i18n.rs) so a language chosen on either surface round-trips
+// Client-side i18n for the landing page. Mirrors the web-app dashboard's
+// conventions (web-app/src/lib/i18n.ts) so a language chosen on either surface round-trips
 // through the shared `ultiq_lang` localStorage key: same BCP-47 tags (en,
 // zh-Hans, zh-Hant), same endonyms, same {name} placeholder syntax, and the same
 // resolve order (stored → navigator.language → en). Catalogs are flat JSON maps

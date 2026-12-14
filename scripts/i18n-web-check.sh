@@ -8,14 +8,12 @@
 #   (1) every base key exists in every other locale — no missing, no extra keys, and
 #   (2) placeholder tokens ({x}, {{x}}, %s / %d / %1$s) match per shared key.
 #
-# It NO-OPS when a base catalog is absent, so it can live in CI now and only
-# starts enforcing once 13.3 (dashboard) / 13.4 (landing) create real catalogs.
-# When those land, point DIRS at the i18n library's actual catalog root.
+# It no-ops for a catalog dir that has no base file.
 set -euo pipefail
 
 DIRS=(
   "web-landing/locales"
-  "web-dashboard/locales"
+  "web-app/src/locales"
 )
 BASE="en"
 
@@ -63,22 +61,23 @@ for dir in "${DIRS[@]}"; do
   done
 done
 
-# (web-dashboard only) every i18n key REFERENCED in Rust source must exist in
-# the base catalog. Catches typos like `t("nav.overvyew")` that compile and pass
-# `trunk build` but silently render the raw key string in the UI. Keys off the
-# namespaces present in en.json, so it covers `t()/tu()/t_args()` calls,
-# `label_key="…"` props, and `=> "ns.key"` match arms alike. (A misspelled
-# *namespace* isn't caught — rare, and it fails to resolve loudly in testing.)
-dash_base="web-dashboard/locales/en.json"
-dash_src="web-dashboard/src"
-if [[ -f "$dash_base" && -d "$dash_src" ]]; then
-  ns="$(jq -r 'keys[]' "$dash_base" | sed -E 's/\..*//' | LC_ALL=C sort -u | paste -sd'|' -)"
+# (web-app only) every literal i18n key REFERENCED in the React source must
+# exist in the base catalog. Catches typos like t('nav.overvyew') that build
+# fine but render the raw key string. A key also counts as present when only
+# its i18next plural forms exist (key_one / key_other). Keys built at runtime
+# (t(`common.category_${c}`)) can't be checked statically and are skipped.
+app_base="web-app/src/locales/en.json"
+app_src="web-app/src"
+if [[ -f "$app_base" && -d "$app_src" ]]; then
+  ns="$(jq -r 'keys[]' "$app_base" | sed -E 's/\..*//' | LC_ALL=C sort -u | paste -sd'|' -)"
   if [[ -n "$ns" ]]; then
-    used="$( { grep -rhoE "\"(${ns})\.[a-zA-Z0-9_]+\"" "$dash_src" --include='*.rs' || true; } | tr -d '"' | LC_ALL=C sort -u)"
-    have="$(jq -r 'keys[]' "$dash_base" | LC_ALL=C sort -u)"
+    used="$( { grep -rhoE "['\"\`](${ns})\.[a-zA-Z0-9_]+['\"\`]" "$app_src" --include='*.ts' --include='*.tsx' --exclude='*.test.ts' || true; } | tr -d "'\"\`" | LC_ALL=C sort -u)"
+    # Real keys plus their plural base names (some real keys end in _one/_other
+    # by name, e.g. cal.confirm_delete_one, so both sets are needed).
+    have="$( { jq -r 'keys[]' "$app_base"; jq -r 'keys[]' "$app_base" | sed -E 's/_(one|other)$//'; } | LC_ALL=C sort -u)"
     unknown="$(LC_ALL=C comm -23 <(printf '%s\n' "$used") <(printf '%s\n' "$have") || true)"
     if [[ -n "$unknown" ]]; then
-      echo "::error::[web-dashboard] i18n keys referenced in Rust src but missing from en.json (would render the raw key):"
+      echo "::error::[web-app] i18n keys referenced in src but missing from en.json (would render the raw key):"
       echo "$unknown"
       rc=1
     fi
@@ -86,6 +85,6 @@ if [[ -f "$dash_base" && -d "$dash_src" ]]; then
 fi
 
 if [[ "$checked_any" == "0" ]]; then
-  echo "i18n-web: no catalogs present yet — nothing to check (expected until 13.3 / 13.4)."
+  echo "i18n-web: no catalogs present — nothing to check."
 fi
 exit "$rc"

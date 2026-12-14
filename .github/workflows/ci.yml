@@ -31,7 +31,6 @@ jobs:
     outputs:
       android: ${{ steps.filter.outputs.android }}
       backend: ${{ steps.filter.outputs.backend }}
-      web_dashboard: ${{ steps.filter.outputs.web_dashboard }}
       web_landing: ${{ steps.filter.outputs.web_landing }}
       web_app: ${{ steps.filter.outputs.web_app }}
     steps:
@@ -46,11 +45,9 @@ jobs:
             backend:
               - 'backend/**'
               - '.github/workflows/ci.yml'
-            web_dashboard:
-              - 'web-dashboard/**'
-              - '.github/workflows/ci.yml'
             web_app:
               - 'web-app/**'
+              - 'scripts/i18n-web-check.sh'
               - '.github/workflows/ci.yml'
             web_landing:
               - 'web-landing/**'
@@ -122,57 +119,6 @@ jobs:
           cargo install --locked cargo-audit || true
           cargo audit
 
-  # ---- Web dashboard (Leptos/WASM). Mirrors deploy-web.yml toolchain. ----
-  web-dashboard:
-    needs: changes
-    if: ${{ needs.changes.outputs.web_dashboard == 'true' }}
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: web-dashboard
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
-        with:
-          targets: wasm32-unknown-unknown
-          components: clippy, rustfmt
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            web-dashboard/target
-          key: web-dashboard-${{ runner.os }}-cargo-${{ hashFiles('web-dashboard/Cargo.lock') }}
-          restore-keys: web-dashboard-${{ runner.os }}-cargo-
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: '20'
-          cache: 'npm'
-          cache-dependency-path: web-dashboard/package-lock.json
-      - run: npm ci
-      - name: rustfmt (advisory)
-        continue-on-error: true
-        run: cargo fmt --all --check
-      # clippy on the wasm target so it sees the same cfg as the real build.
-      - name: clippy (advisory)
-        continue-on-error: true
-        run: cargo clippy --target wasm32-unknown-unknown --all-targets -- -D warnings
-      - name: Install Trunk (pinned to deploy version)
-        run: cargo install --locked --version 0.21.14 trunk
-      # Hard gate: the WASM app must build.
-      - name: trunk build
-        run: trunk build
-      # Hard gate: pure-logic unit tests (the i18n contract — tag mapping,
-      # fallback chain, placeholder substitution, catalog parity) run on the
-      # host target; they need no browser/WASM runtime.
-      - name: cargo test (host)
-        run: cargo test --target x86_64-unknown-linux-gnu --locked
-      - name: cargo audit (advisory)
-        continue-on-error: true
-        run: |
-          cargo install --locked cargo-audit || true
-          cargo audit
-
   # ---- Web landing (Next.js 16) ----
   web-landing:
     needs: changes
@@ -238,30 +184,14 @@ jobs:
           name: playwright-traces
           path: web-app/test-results/
           retention-days: 7
-      # Hard gate: every locale catalog has exactly the English key set.
-      - name: i18n catalog parity
-        run: |
-          node -e '
-            const fs = require("fs");
-            const load = (f) => Object.keys(JSON.parse(fs.readFileSync("src/locales/" + f)));
-            const en = new Set(load("en.json"));
-            let bad = 0;
-            for (const f of fs.readdirSync("src/locales").filter((f) => f !== "en.json")) {
-              const keys = new Set(load(f));
-              const missing = [...en].filter((k) => !keys.has(k));
-              const extra = [...keys].filter((k) => !en.has(k));
-              if (missing.length || extra.length) { bad++; console.error(f, { missing, extra }); }
-            }
-            process.exit(bad ? 1 : 0);
-          '
       - name: npm audit (advisory)
         continue-on-error: true
         run: npm audit --audit-level=high
 
-  # ---- Web i18n catalog integrity (no-ops until 13.3/13.4 create catalogs) ----
+  # ---- Web i18n catalog integrity (web-app + web-landing catalogs) ----
   i18n-web:
     needs: changes
-    if: ${{ needs.changes.outputs.web_dashboard == 'true' || needs.changes.outputs.web_landing == 'true' }}
+    if: ${{ needs.changes.outputs.web_app == 'true' || needs.changes.outputs.web_landing == 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -286,7 +216,7 @@ jobs:
   #      path-filtered skips don't hang branch protection. Mark THIS required. ----
   ci-success:
     if: always()
-    needs: [changes, android, backend, web-dashboard, web-landing, web-app, i18n-web, gitleaks]
+    needs: [changes, android, backend, web-app, web-landing, i18n-web, gitleaks]
     runs-on: ubuntu-latest
     steps:
       - name: Verify all needed jobs succeeded or were skipped

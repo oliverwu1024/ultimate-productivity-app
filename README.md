@@ -7,7 +7,7 @@ Live at **[ultiqapp.com](https://ultiqapp.com)** · Dashboard at **[app.ultiqapp
 ![Android](https://img.shields.io/badge/Android-Kotlin%202.2-3DDC84?logo=android&logoColor=white)
 ![Compose](https://img.shields.io/badge/Jetpack%20Compose-BOM%202024.10-4285F4?logo=jetpackcompose&logoColor=white)
 ![Rust](https://img.shields.io/badge/Backend-Axum%200.7-DEA584?logo=rust&logoColor=white)
-![Leptos](https://img.shields.io/badge/Web-Leptos%200.8-EF3939)
+![React](https://img.shields.io/badge/Web-React%2019%20%C2%B7%20Vite-61DAFB?logo=react&logoColor=black)
 ![Next.js](https://img.shields.io/badge/Landing-Next.js%2016-000000?logo=nextdotjs&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-336791?logo=postgresql&logoColor=white)
 ![Bedrock](https://img.shields.io/badge/AI-AWS%20Bedrock%20%C2%B7%20Claude-FF9900?logo=amazon&logoColor=white)
@@ -69,7 +69,7 @@ Ultiq is a productivity companion for Android, with a Web dashboard for cross-fe
 |---|---|
 | Mobile | Kotlin 2.2 · Jetpack Compose · Room (SQLCipher-encrypted) · Retrofit + OkHttp SSE · WorkManager · EncryptedSharedPreferences · MediaPipe Tasks Audio (YAMNet TFLite) · CameraX · Firebase Cloud Messaging |
 | Backend | Rust · Axum 0.7 · sqlx · jsonwebtoken HS256 · Argon2id · tower_governor · tower-http · AWS Bedrock (Claude Sonnet + Haiku via AU inference profiles) |
-| Web dashboard | Rust · Leptos 0.8 (WebAssembly, CSR) · Tailwind · charming + leptos-chartistry · gloo-net |
+| Web dashboard | React 19 · TypeScript · Vite · Tailwind v4 · TanStack Query · React Router · i18next · Vitest + Playwright |
 | Web landing | Next.js 16 (static export) · Tailwind · framer-motion |
 | Database | PostgreSQL 16 on AWS RDS (private subnet, encrypted at rest) |
 | Infrastructure | AWS only — ECS Fargate + ALB · S3 + CloudFront + ACM + Route 53 · ECR · Secrets Manager · CloudWatch · SNS |
@@ -81,7 +81,7 @@ Ultiq is a productivity companion for Android, with a Web dashboard for cross-fe
 |---|---|
 | `android/` | Native Android app — Compose UI, foreground services for sleep + focus + alarm, on-device ML |
 | `backend/` | REST API — Axum routes, sqlx queries, JWT middleware, SSE event bus, Bedrock-mediated AI routes |
-| `web-dashboard/` | Analytics dashboard — Leptos + WASM, single-use SSE tickets, dark mode |
+| `web-app/` | Analytics dashboard — React + Vite SPA, light/dark themes, realtime sync via single-use SSE tickets |
 | `web-landing/` | Marketing site — Next.js static export, hosts the APK + `version.json` for in-app update checks |
 | `play-store/` | Play Store listing assets (feature graphic, icon) |
 | `.github/workflows/` | CI/CD — three deploys, OIDC-only, SHAs pinned |
@@ -101,9 +101,11 @@ cargo run                                        # reads .env
 **Web dashboard**
 
 ```bash
-cd web-dashboard
+cd web-app
 npm install
-trunk serve
+npm run dev          # http://localhost:8082 — /api is proxied to the API
+npm test             # unit tests (Vitest)
+npm run test:e2e     # browser tests (Playwright, mocked API)
 ```
 
 **Landing page**
