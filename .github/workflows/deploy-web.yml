@@ -50,10 +50,14 @@ jobs:
           role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/github-actions-deploy
           aws-region: ${{ env.AWS_REGION }}
 
+      # No --delete: hashed assets are immutable, and deleting the previous
+      # build's files raced the CloudFront invalidation below — an edge still
+      # serving the cached old index.html pointed at a just-deleted script
+      # (blank page). Keeping old files also keeps open tabs working across a
+      # deploy. Each build adds ~1 MB to the bucket.
       - name: Sync hashed assets to S3 (1-year immutable cache)
         run: |
           aws s3 sync dist/ s3://${S3_BUCKET}/ \
-            --delete \
             --cache-control "public, max-age=31536000, immutable" \
             --exclude "index.html"
 
