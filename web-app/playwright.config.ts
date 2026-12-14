@@ -1,5 +1,11 @@
 import { defineConfig, devices } from '@playwright/test'
 
+// Test data is built with local-time Date math in the runner process, and
+// the browser runs in `timezoneId` below — they must agree, whatever zone
+// the machine (or CI runner) is in. Workers inherit this env.
+const TZ = 'Australia/Melbourne'
+process.env.TZ = TZ
+
 // Runs the Vite dev server (API base '/api') and intercepts every /api call
 // with page.route mocks, so the suite never touches a real backend.
 export default defineConfig({
@@ -10,7 +16,7 @@ export default defineConfig({
   reporter: process.env.CI ? [['github'], ['list']] : 'list',
   use: {
     baseURL: 'http://localhost:5179',
-    timezoneId: 'Australia/Melbourne',
+    timezoneId: TZ,
     locale: 'en-AU',
     trace: 'retain-on-failure',
     // Locally you can point at an installed Chrome: PW_CHROME=/usr/bin/google-chrome
