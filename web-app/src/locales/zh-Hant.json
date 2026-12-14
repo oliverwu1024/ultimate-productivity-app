@@ -363,5 +363,12 @@
   "auth.resend_email": "重新傳送驗證郵件",
   "ov.quality": "品質",
   "ov.read_more": "展開",
-  "ov.show_less": "收起"
+  "ov.show_less": "收起",
+  "cal.delete_repeat_q": "刪除重複事件？",
+  "cal.delete_this_one": "僅此一次",
+  "cal.delete_series": "整個系列",
+  "cal.series_note": "變更將套用至此重複事件的所有日程。",
+  "cal.repeats": "重複",
+  "cal.prev_month": "上個月",
+  "cal.next_month": "下個月"
 }

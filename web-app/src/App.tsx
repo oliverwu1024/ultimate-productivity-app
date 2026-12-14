@@ -6,10 +6,10 @@ import { ForgotPassword } from '@/pages/ForgotPassword'
 import { Overview } from '@/pages/overview/Overview'
 import { Placeholder } from '@/pages/Placeholder'
 import { Checklist } from '@/pages/checklist/Checklist'
+import { Calendar } from '@/pages/calendar/Calendar'
+import { Sleep } from '@/pages/sleep/Sleep'
 
 const PLACEHOLDERS = [
-  ['calendar', 'nav.calendar'],
-  ['sleep', 'nav.sleep'],
   ['focus', 'nav.focus'],
   ['correlations', 'nav.correlations'],
   ['reports', 'nav.reports'],
@@ -26,6 +26,8 @@ export default function App() {
         <Route element={<AppShell />}>
           <Route index element={<Overview />} />
           <Route path="checklist" element={<Checklist />} />
+          <Route path="calendar" element={<Calendar />} />
+          <Route path="sleep" element={<Sleep />} />
           {PLACEHOLDERS.map(([path, key]) => (
             <Route key={path} path={path} element={<Placeholder titleKey={key} />} />
           ))}

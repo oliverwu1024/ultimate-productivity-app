@@ -3,7 +3,7 @@ import { api } from './api'
 import { epochDay, isoDate } from './dates'
 import { isDoneOn, isRecurring, toggledOn } from './checklist'
 import type {
-  CalendarEvent, CalendarEventInput, ChecklistInput, ChecklistItem, ProductivitySession, SessionStats, SleepRecord, WeeklyInsight,
+  CalendarEvent, CalendarEventInput, ChecklistInput, ChecklistItem, ProductivitySession, SessionStats, SleepAudioEvent, SleepRecord, SleepStats, WeeklyInsight,
 } from './types'
 
 const range = (start: Date, end: Date) => `start=${isoDate(start)}&end=${isoDate(end)}`
@@ -118,5 +118,105 @@ export function useCreateCalendarEvent() {
   return useMutation({
     mutationFn: (body: CalendarEventInput) => api.post<CalendarEvent>('/calendar', body),
     onSettled: () => qc.invalidateQueries({ queryKey: ['calendar'] }),
+  })
+}
+
+/** Create, or update an event. Editing a recurring event edits the SERIES:
+ *  the list shows expanded occurrences, so the edited occurrence's time
+ *  change is applied as a delta to the master row (fetched with
+ *  expand=false) — otherwise saving would move the series start to this
+ *  occurrence and drop earlier ones. */
+export function useSaveEvent() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ existing, input }: { existing?: CalendarEvent; input: CalendarEventInput }) => {
+      if (!existing) return api.post<CalendarEvent>('/calendar', input)
+      if (!existing.is_recurring) return api.put<CalendarEvent>(`/calendar/${existing.id}`, input)
+      const day = isoDate(new Date(existing.start_time))
+      const masters = await api.get<CalendarEvent[]>(`/calendar?start=${day}&end=${day}&expand=false`)
+      const master = masters.find((m) => m.id === existing.id)
+      if (!master) throw new Error('Recurring event not found')
+      const shift = (masterTs: string, oldTs: string, newTs: string) =>
+        new Date(new Date(masterTs).getTime() + (new Date(newTs).getTime() - new Date(oldTs).getTime())).toISOString()
+      return api.put<CalendarEvent>(`/calendar/${existing.id}`, {
+        ...input,
+        start_time: shift(master.start_time, existing.start_time, input.start_time),
+        end_time: shift(master.end_time, existing.end_time, input.end_time),
+        is_recurring: true,
+        recurrence_rule: master.recurrence_rule,
+      })
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: ['calendar'] }),
+  })
+}
+
+/** Delete an event; with `occurrenceDate` only that day of a recurring series. */
+export function useDeleteEvent() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, occurrenceDate }: { id: string; occurrenceDate?: string }) =>
+      api.del(`/calendar/${id}${occurrenceDate ? `?occurrence_date=${occurrenceDate}` : ''}`),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['calendar'] }),
+  })
+}
+
+/** Mark a finished event done / not done. Recurring occurrences share an id,
+ *  so the optimistic flip matches id + start, and the server call is
+ *  per-occurrence (only is_done is honoured there). */
+export function useToggleEventDone(queryKey: readonly unknown[]) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (e: CalendarEvent) => {
+      const body: CalendarEventInput = {
+        title: e.title,
+        description: e.description ?? null,
+        start_time: e.start_time,
+        end_time: e.end_time,
+        category: e.category,
+        priority: e.priority,
+        is_recurring: e.is_recurring,
+        recurrence_rule: e.recurrence_rule ?? null,
+        color: e.color,
+        is_done: !e.is_done,
+        reminder_minutes: null, // COALESCE keeps the stored reminders
+      }
+      const q = e.is_recurring ? `?occurrence_date=${isoDate(new Date(e.start_time))}` : ''
+      return api.put<CalendarEvent>(`/calendar/${e.id}${q}`, body)
+    },
+    onMutate: async (e) => {
+      await qc.cancelQueries({ queryKey })
+      const prev = qc.getQueryData<CalendarEvent[]>(queryKey)
+      qc.setQueryData<CalendarEvent[]>(queryKey, (list) =>
+        list?.map((x) => (x.id === e.id && (!e.is_recurring || x.start_time === e.start_time) ? { ...x, is_done: !e.is_done } : x)),
+      )
+      return { prev }
+    },
+    onError: (_err, _e, ctx) => {
+      if (ctx?.prev) qc.setQueryData(queryKey, ctx.prev)
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: ['calendar'] }),
+  })
+}
+
+export function useSleepStats(range: 'week' | 'month') {
+  return useQuery({
+    queryKey: ['sleep', 'stats', range],
+    queryFn: () => api.get<SleepStats>(`/sleep/stats?range=${range}`),
+  })
+}
+
+export function useSleepAudio(recordId: string | undefined) {
+  return useQuery({
+    queryKey: ['sleepAudio', recordId],
+    queryFn: () => api.get<SleepAudioEvent[]>(`/sleep-audio-events?sleep_record_id=${recordId}`),
+    enabled: !!recordId,
+  })
+}
+
+export function useDeleteClip() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (eventId: string) => api.del(`/sleep-audio-events/${eventId}/clip`),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['sleepAudio'] }),
   })
 }

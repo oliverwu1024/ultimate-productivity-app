@@ -8,6 +8,7 @@ import { Eyebrow, Tile } from '@/components/Tile'
 import { ApiError } from '@/lib/api'
 import { addDays, fmtMinutes, greetingKey, hhmm, isoDate } from '@/lib/dates'
 import { isDoneOn, showsOn } from '@/lib/checklist'
+import { sleepDay, sleepMinutes } from '@/lib/sleep'
 import {
   keys, useCalendar, useChecklist, useSessionStats, useSessions, useSleep, useToggleChecklist, useWeeklyInsight,
 } from '@/lib/queries'
@@ -19,8 +20,6 @@ function Skeleton({ className }: { className?: string }) {
   return <div className={clsx('animate-pulse rounded-xl bg-current opacity-10', className)} />
 }
 
-const sleepMinutes = (r: SleepRecord) =>
-  Math.max(0, (new Date(r.actual_wake_time).getTime() - new Date(r.actual_bedtime).getTime()) / 60_000)
 
 export function Overview() {
   const { t, i18n } = useTranslation()
@@ -118,10 +117,11 @@ function LastNightTile({ now }: { now: Date }) {
   const latest = nights.reduce<SleepRecord | undefined>(
     (best, r) => (!best || r.actual_wake_time > best.actual_wake_time ? r : best), undefined,
   )
-  // Minutes slept per night for the last 7 days, keyed by the local wake date.
+  // Minutes slept on each of the last 7 nights (by sleep-day, so the last
+  // bar is last night), same bucketing as the Sleep page and Android.
   const week = Array.from({ length: 7 }, (_, i) => {
-    const day = isoDate(addDays(now, i - 6))
-    return nights.filter((r) => isoDate(new Date(r.actual_wake_time)) === day).reduce((s, r) => s + sleepMinutes(r), 0)
+    const day = isoDate(addDays(now, i - 7))
+    return nights.filter((r) => sleepDay(r.actual_bedtime) === day).reduce((s, r) => s + sleepMinutes(r), 0)
   })
   const maxBar = Math.max(9 * 60, ...week)
 
