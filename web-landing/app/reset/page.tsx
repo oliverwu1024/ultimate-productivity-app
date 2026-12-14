@@ -19,6 +19,7 @@ export default function ResetRedirectPage() {
         `https://app.ultiqapp.com/reset?token=${encodeURIComponent(token)}`,
       );
     } else {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- static export: storage/URL are only readable after hydration
       setHasToken(false);
     }
   }, []);

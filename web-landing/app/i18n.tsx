@@ -96,6 +96,7 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
   const [locale, setLocaleState] = useState<LocaleTag>("en");
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- static export: storage/URL are only readable after hydration
     setLocaleState(resolveInitial());
   }, []);
 
