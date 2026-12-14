@@ -17,12 +17,6 @@ updates:
       interval: "weekly"
     open-pull-requests-limit: 5
 
-  - package-ecosystem: "cargo"
-    directory: "/web-dashboard"
-    schedule:
-      interval: "weekly"
-    open-pull-requests-limit: 5
-
   - package-ecosystem: "gradle"
     directory: "/android"
     schedule:
@@ -96,4 +90,17 @@ updates:
       # TypeScript 7 (the native Go compiler) fails `tsc --noEmit` / `next build`
       # here. Hold on 5.x until Next.js supports it.
       - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
+
+  # The React dashboard (app.ultiqapp.com). Validated by the web-app CI job
+  # (lint, build, unit + Playwright) before merge.
+  - package-ecosystem: "npm"
+    directory: "/web-app"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    ignore:
+      # Same reason as web-landing: type defs must not run ahead of the
+      # Node 20 runtime used in CI and deploys.
+      - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
