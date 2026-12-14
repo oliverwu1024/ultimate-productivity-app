@@ -10,9 +10,9 @@ import { Calendar } from '@/pages/calendar/Calendar'
 import { Sleep } from '@/pages/sleep/Sleep'
 import { Focus } from '@/pages/focus/Focus'
 import { Correlations } from '@/pages/correlations/Correlations'
+import { Reports } from '@/pages/reports/Reports'
 
 const PLACEHOLDERS = [
-  ['reports', 'nav.reports'],
   ['chat', 'nav.coach'],
   ['admin', 'nav.admin'],
 ] as const
@@ -30,6 +30,7 @@ export default function App() {
           <Route path="sleep" element={<Sleep />} />
           <Route path="focus" element={<Focus />} />
           <Route path="correlations" element={<Correlations />} />
+          <Route path="reports" element={<Reports />} />
           {PLACEHOLDERS.map(([path, key]) => (
             <Route key={path} path={path} element={<Placeholder titleKey={key} />} />
           ))}
