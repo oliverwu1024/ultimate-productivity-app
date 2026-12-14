@@ -4,7 +4,8 @@ import { useMutation } from '@tanstack/react-query'
 import { Sparkles } from 'lucide-react'
 import { api, ApiError } from '@/lib/api'
 import type { ParseEventResponse } from '@/lib/types'
-import { buttonClass, fieldClass, Modal } from './Modal'
+import { Modal } from './Modal'
+import { buttonClass, fieldClass } from './styles'
 
 /** §9.5 natural-language quick add. Hands the parsed fields back to the
  *  caller, which opens its normal edit dialog prefilled for review. */

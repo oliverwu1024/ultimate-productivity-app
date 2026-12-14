@@ -6,7 +6,9 @@ import { isoDate, parseIsoDate } from '@/lib/dates'
 import { MASK_EVERY_DAY, MASK_WEEKDAYS, MASK_WEEKENDS, priorityChip, weekdayName } from '@/lib/checklist'
 import { useCreateCalendarEvent, useDeleteChecklist, useSaveChecklist } from '@/lib/queries'
 import type { ChecklistInput, ChecklistItem, ParsedChecklistFields } from '@/lib/types'
-import { buttonClass, ConfirmDialog, fieldClass, labelClass, Modal } from '@/components/Modal'
+import { ConfirmDialog, Modal } from '@/components/Modal'
+import { buttonClass, fieldClass, labelClass } from '@/components/styles'
+import { useToday } from '@/lib/clock'
 
 type Mode = 'oneoff' | 'recurring' | 'untildue'
 
@@ -30,6 +32,7 @@ export function ItemDialog({
   initialDay: Date
   onClose: () => void
 }) {
+  const today = useToday()
   const { t, i18n } = useTranslation()
   const save = useSaveChecklist()
   const remove = useDeleteChecklist()
@@ -287,7 +290,7 @@ export function ItemDialog({
       {askIncludeToday && (
         <ConfirmDialog
           title={t('chk.include_today_q')}
-          body={t('chk.include_today_body', { weekday: weekdayName(new Date().getDay(), i18n.language, 'long') })}
+          body={t('chk.include_today_body', { weekday: weekdayName(today.getDay(), i18n.language, 'long') })}
           confirmLabel={t('chk.include_yes')}
           cancelLabel={t('chk.include_no')}
           onConfirm={() => { setAskIncludeToday(false); void doSave(true) }}

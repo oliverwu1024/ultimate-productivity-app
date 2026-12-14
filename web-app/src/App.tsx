@@ -1,7 +1,7 @@
 import { Suspense, useEffect } from 'react'
 import { Route, Routes } from 'react-router'
 import { AppShell } from '@/components/AppShell'
-import { RequireAuth } from '@/lib/auth'
+import { RequireAuth } from '@/components/RequireAuth'
 import { lazyRoute, preloadWhenIdle } from '@/lib/lazyRoute'
 import { Login } from '@/pages/Login'
 import { Placeholder } from '@/pages/Placeholder'

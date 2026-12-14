@@ -1,15 +1,17 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import clsx from 'clsx'
 import { Eyebrow, Tile } from '@/components/Tile'
-import { RANGES, RangeToggle } from '@/components/RangeToggle'
+import { RangeToggle } from '@/components/RangeToggle'
+import { RANGES } from '@/lib/ranges'
 import { addDays, fmtMinutes, isoDate } from '@/lib/dates'
 import { useSessionStats, useSessions } from '@/lib/queries'
 import type { ProductivitySession } from '@/lib/types'
+import { useToday } from '@/lib/clock'
 
 export function Focus() {
   const { t, i18n } = useTranslation()
-  const today = useMemo(() => new Date(new Date().setHours(0, 0, 0, 0)), [])
+  const today = useToday()
   const [rangeIdx, setRangeIdx] = useState(1)
   const range = RANGES[rangeIdx]
   const start = addDays(today, -(range.days - 1))

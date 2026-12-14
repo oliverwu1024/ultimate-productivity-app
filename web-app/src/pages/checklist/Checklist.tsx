@@ -1,24 +1,24 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Check, ChevronDown, Clock, ChevronLeft, ChevronRight, Plus, Sparkles } from 'lucide-react'
 import clsx from 'clsx'
 import { Eyebrow, Tile } from '@/components/Tile'
 import { AiParseDialog } from '@/components/AiParseDialog'
-import { buttonClass } from '@/components/Modal'
+import { buttonClass } from '@/components/styles'
 import { addDays, fmtMinutes, isoDate } from '@/lib/dates'
 import { isDoneOn, priorityChip, scheduleLabel, showsOn } from '@/lib/checklist'
 import { keys, useChecklist, useToggleChecklist } from '@/lib/queries'
 import type { ChecklistItem, ParsedChecklistFields } from '@/lib/types'
 import { ItemDialog } from './ItemDialog'
+import { useToday } from '@/lib/clock'
 
 type DialogState = { kind: 'closed' } | { kind: 'add'; prefill?: ParsedChecklistFields } | { kind: 'edit'; item: ChecklistItem }
 
-const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate())
 const PRIORITY_KEY: Record<number, string> = { 2: 'common.priority_high', 1: 'common.priority_medium', 0: 'common.priority_low' }
 
 export function Checklist() {
   const { t, i18n } = useTranslation()
-  const today = useMemo(() => startOfDay(new Date()), [])
+  const today = useToday()
   const [day, setDay] = useState(today)
   const [showDone, setShowDone] = useState(false)
   const [dialog, setDialog] = useState<DialogState>({ kind: 'closed' })

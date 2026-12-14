@@ -1,13 +1,14 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import clsx from 'clsx'
 import { Printer } from 'lucide-react'
-import { buttonClass } from '@/components/Modal'
+import { buttonClass } from '@/components/styles'
 import { addDays, fmtMinutes } from '@/lib/dates'
 import { sleepDay, sleepMinutes } from '@/lib/sleep'
 import { CATEGORY_COLOR } from '@/lib/calendar'
 import { useCalendar, useSessions, useSleep } from '@/lib/queries'
 import type { CalendarEvent, ProductivitySession, SleepRecord } from '@/lib/types'
+import { useNow, useToday } from '@/lib/clock'
 
 const PERIODS = ['rep.period_this_week', 'rep.period_last_week', 'rep.period_this_month', 'rep.period_last_month'] as const
 
@@ -24,7 +25,8 @@ function periodRange(i: number, today: Date): [Date, Date] {
 
 export function Reports() {
   const { t, i18n } = useTranslation()
-  const today = useMemo(() => new Date(new Date().setHours(0, 0, 0, 0)), [])
+  const today = useToday()
+  const now = useNow()
   const [period, setPeriod] = useState(0)
   const [start, end] = periodRange(period, today)
   const sleep = useSleep(start, end)
@@ -77,7 +79,7 @@ export function Reports() {
             <CalendarSection records={events.data ?? []} />
           </>
         )}
-        <footer className="border-t border-line pt-4 text-xs text-muted">{t('rep.generated', { date: dateFmt.format(new Date()) })}</footer>
+        <footer className="border-t border-line pt-4 text-xs text-muted">{t('rep.generated', { date: dateFmt.format(now) })}</footer>
       </article>
     </main>
   )
