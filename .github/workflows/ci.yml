@@ -33,6 +33,7 @@ jobs:
       backend: ${{ steps.filter.outputs.backend }}
       web_dashboard: ${{ steps.filter.outputs.web_dashboard }}
       web_landing: ${{ steps.filter.outputs.web_landing }}
+      web_app: ${{ steps.filter.outputs.web_app }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
@@ -47,6 +48,9 @@ jobs:
               - '.github/workflows/ci.yml'
             web_dashboard:
               - 'web-dashboard/**'
+              - '.github/workflows/ci.yml'
+            web_app:
+              - 'web-app/**'
               - '.github/workflows/ci.yml'
             web_landing:
               - 'web-landing/**'
@@ -197,6 +201,47 @@ jobs:
         continue-on-error: true
         run: npm audit --audit-level=high
 
+  # ---- Web app (React/Vite rewrite of the dashboard) ----
+  web-app:
+    needs: changes
+    if: ${{ needs.changes.outputs.web_app == 'true' }}
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web-app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: web-app/package-lock.json
+      - run: npm ci
+      # Hard gates: lint errors (warnings pass), types + production build.
+      - name: oxlint
+        run: npx oxlint src
+      - name: tsc + vite build
+        run: npm run build
+      # Hard gate: every locale catalog has exactly the English key set.
+      - name: i18n catalog parity
+        run: |
+          node -e '
+            const fs = require("fs");
+            const load = (f) => Object.keys(JSON.parse(fs.readFileSync("src/locales/" + f)));
+            const en = new Set(load("en.json"));
+            let bad = 0;
+            for (const f of fs.readdirSync("src/locales").filter((f) => f !== "en.json")) {
+              const keys = new Set(load(f));
+              const missing = [...en].filter((k) => !keys.has(k));
+              const extra = [...keys].filter((k) => !en.has(k));
+              if (missing.length || extra.length) { bad++; console.error(f, { missing, extra }); }
+            }
+            process.exit(bad ? 1 : 0);
+          '
+      - name: npm audit (advisory)
+        continue-on-error: true
+        run: npm audit --audit-level=high
+
   # ---- Web i18n catalog integrity (no-ops until 13.3/13.4 create catalogs) ----
   i18n-web:
     needs: changes
@@ -225,7 +270,7 @@ jobs:
   #      path-filtered skips don't hang branch protection. Mark THIS required. ----
   ci-success:
     if: always()
-    needs: [changes, android, backend, web-dashboard, web-landing, i18n-web, gitleaks]
+    needs: [changes, android, backend, web-dashboard, web-landing, web-app, i18n-web, gitleaks]
     runs-on: ubuntu-latest
     steps:
       - name: Verify all needed jobs succeeded or were skipped
