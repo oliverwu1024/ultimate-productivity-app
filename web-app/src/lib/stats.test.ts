@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next'
 import { describe, expect, it } from 'vitest'
 import { interpretR, linearFit, pearson } from './stats'
 
@@ -17,7 +18,7 @@ describe('pearson / linearFit', () => {
 })
 
 describe('interpretR', () => {
-  const t = (k: string, o?: Record<string, unknown>) => (o ? `${k}(${Object.entries(o).map(([a, b]) => `${a}=${b}`).join(',')})` : k)
+  const t = ((k: string, o?: Record<string, unknown>) => (o ? `${k}(${Object.entries(o).map(([a, b]) => `${a}=${b}`).join(',')})` : k)) as unknown as TFunction
   it('bands and small-sample caveat', () => {
     expect(interpretR(0.1, 20, t)).toBe('cor.interp(r=0.10,phrase=cor.phrase_none,caveat=)')
     expect(interpretR(-0.6, 20, t)).toContain('cor.phrase_moderate_neg')

@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next'
 export type Pair = [number, number]
 
 /** Pearson r; null when n < 2 or either side has zero variance. */
@@ -31,7 +32,7 @@ export function linearFit(pairs: Pair[]): { slope: number; intercept: number } |
   return { slope, intercept: my - slope * mx }
 }
 
-type T = (key: string, opts?: Record<string, unknown>) => string
+type T = TFunction
 
 /** Whole-phrase wording (not composed fragments) so every language reads right. */
 export function interpretR(r: number, n: number, t: T): string {

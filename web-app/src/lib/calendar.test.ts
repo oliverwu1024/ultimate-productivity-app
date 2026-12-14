@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next'
 import { describe, expect, it } from 'vitest'
 import { fromLocalInput, isAllDay, isMultiDay, monthGrid, ribbonColor, spansDay, timeRange, toLocalInput } from './calendar'
 import type { CalendarEvent } from './types'
@@ -45,7 +46,7 @@ describe('event helpers', () => {
   })
 
   it('timeRange adapts to the viewed day', () => {
-    const t = (k: string, o?: Record<string, unknown>) => (o ? `${k}:${Object.values(o).join('|')}` : k)
+    const t = ((k: string, o?: Record<string, unknown>) => (o ? `${k}:${Object.values(o).join('|')}` : k)) as unknown as TFunction
     const e = ev(new Date(2026, 11, 14, 18), new Date(2026, 11, 16, 12))
     expect(timeRange(e, '2026-12-14', t, 'en')).toBe('cal.time_multi_start:18:00|Wed|12:00')
     expect(timeRange(e, '2026-12-15', t, 'en')).toBe('cal.time_multi_all_day:Mon|18:00')

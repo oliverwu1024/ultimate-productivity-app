@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next'
 import type { CalendarEvent, EventCategory, EventPriority } from './types'
 import { hhmm, isoDate } from './dates'
 
@@ -51,7 +52,7 @@ export function fromLocalInput(v: string): Date | null {
   return Number.isNaN(d.getTime()) ? null : d
 }
 
-type T = (key: string, opts?: Record<string, unknown>) => string
+type T = TFunction
 
 /** Time text for an event as seen from `day`, with the multi-day variants. */
 export function timeRange(e: CalendarEvent, day: string, t: T, lang: string): string {
