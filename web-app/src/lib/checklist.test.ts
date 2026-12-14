@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next'
 import { describe, expect, it } from 'vitest'
 import { epochDay } from './dates'
 import { isDoneOn, scheduleLabel, showsOn, toggledOn, MASK_EVERY_DAY, MASK_WEEKDAYS } from './checklist'
@@ -58,7 +59,7 @@ describe('isDoneOn / toggledOn', () => {
 })
 
 describe('scheduleLabel', () => {
-  const t = (k: string, o?: Record<string, unknown>) => (o ? `${k}:${JSON.stringify(o)}` : k)
+  const t = ((k: string, o?: Record<string, unknown>) => (o ? `${k}:${JSON.stringify(o)}` : k)) as unknown as TFunction
   it('named masks and custom days', () => {
     expect(scheduleLabel(item({ recurrence_days_mask: MASK_EVERY_DAY }), t, 'en')).toBe('chk.every_day')
     expect(scheduleLabel(item({ recurrence_days_mask: MASK_WEEKDAYS }), t, 'en')).toBe('chk.weekdays')

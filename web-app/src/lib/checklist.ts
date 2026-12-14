@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next'
 import type { ChecklistItem } from './types'
 import { epochDay, parseIsoDate } from './dates'
 
@@ -41,7 +42,7 @@ export function weekdayName(i: number, lang: string, style: 'short' | 'long' | '
   return new Intl.DateTimeFormat(lang, { weekday: style }).format(new Date(2023, 11, 31 + i))
 }
 
-type T = (key: string, opts?: Record<string, unknown>) => string
+type T = TFunction
 
 /** Same wording as Android's scheduleLabel. */
 export function scheduleLabel(i: ChecklistItem, t: T, lang: string): string | null {
