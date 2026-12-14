@@ -7,12 +7,7 @@ import { sleepDay, sleepMinutes } from '@/lib/sleep'
 import { useSleep, useSleepStats } from '@/lib/queries'
 import type { SleepRecord } from '@/lib/types'
 import { SleepSounds } from './SleepSounds'
-
-const RANGES = [
-  { key: 'common.range_week', days: 7, stats: 'week' },
-  { key: 'common.range_month', days: 30, stats: 'month' },
-  { key: 'common.range_90d', days: 90, stats: 'month' },
-] as const
+import { RANGES, RangeToggle } from '@/components/RangeToggle'
 
 export function Sleep() {
   const { t, i18n } = useTranslation()
@@ -44,19 +39,7 @@ export function Sleep() {
           <h1 className="font-display text-4xl leading-[1.05] font-bold tracking-tighter text-brand sm:text-[52px]">{t('nav.sleep')}</h1>
           <p className="mt-2 text-[15px] text-muted">{t('slp.last_n_nights', { count: range.days })}</p>
         </div>
-        <div role="group" className="flex gap-1 rounded-full border border-line bg-card p-1.5">
-          {RANGES.map((r, i) => (
-            <button
-              key={r.key}
-              type="button"
-              aria-pressed={i === rangeIdx}
-              onClick={() => setRangeIdx(i)}
-              className={clsx('min-h-9.5 rounded-full px-4 text-sm font-semibold', i === rangeIdx ? 'bg-nav-on text-on-nav-on' : 'text-muted hover:text-text')}
-            >
-              {t(r.key)}
-            </button>
-          ))}
-        </div>
+        <RangeToggle value={rangeIdx} onChange={setRangeIdx} />
       </div>
 
       {(records.error || stats.error) && (
