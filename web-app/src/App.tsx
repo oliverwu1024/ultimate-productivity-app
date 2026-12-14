@@ -1,0 +1,37 @@
+import { Route, Routes } from 'react-router'
+import { AppShell } from '@/components/AppShell'
+import { RequireAuth } from '@/lib/auth'
+import { Login } from '@/pages/Login'
+import { ForgotPassword } from '@/pages/ForgotPassword'
+import { Overview } from '@/pages/overview/Overview'
+import { Placeholder } from '@/pages/Placeholder'
+import { Checklist } from '@/pages/checklist/Checklist'
+
+const PLACEHOLDERS = [
+  ['calendar', 'nav.calendar'],
+  ['sleep', 'nav.sleep'],
+  ['focus', 'nav.focus'],
+  ['correlations', 'nav.correlations'],
+  ['reports', 'nav.reports'],
+  ['chat', 'nav.coach'],
+  ['admin', 'nav.admin'],
+] as const
+
+export default function App() {
+  return (
+    <Routes>
+      <Route path="login" element={<Login />} />
+      <Route path="forgot-password" element={<ForgotPassword />} />
+      <Route element={<RequireAuth />}>
+        <Route element={<AppShell />}>
+          <Route index element={<Overview />} />
+          <Route path="checklist" element={<Checklist />} />
+          {PLACEHOLDERS.map(([path, key]) => (
+            <Route key={path} path={path} element={<Placeholder titleKey={key} />} />
+          ))}
+          <Route path="*" element={<Placeholder titleKey="common.page_not_found" />} />
+        </Route>
+      </Route>
+    </Routes>
+  )
+}

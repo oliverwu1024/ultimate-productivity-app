@@ -1,0 +1,90 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/space-grotesk';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Bento palette. Every colour is a semantic token with a light and a dark
+   value; components only ever use the token utilities (bg-card, text-muted…),
+   so both themes come for free. */
+:root {
+  --bg: #fff4e6;
+  --card: #ffffff;
+  --line: #f0e2cc;
+  --text: #1a1238;
+  --muted: #4a4170;
+  --brand: #2a1b6e;
+  --danger: #d9474c;
+  --accent: #ffc83d;
+  --on-accent: #1a1238;
+  --hero: #2a1b6e;
+  --hero-track: #3e2e8c;
+  --hero-bar: #4b3ba0;
+  --hero-muted: #c9c0f0;
+  --coach: #a8c5e8;
+  --on-coach: #1a1238;
+  --nav-on: #2a1b6e;
+  --on-nav-on: #fff4e6;
+  --done: #8a84a3;
+  --tint-1: #fff4e6;
+  --tint-2: #fde3e4;
+  --tint-3: #e6e0ff;
+  color-scheme: light;
+}
+
+.dark {
+  --bg: #0e0a24;
+  --card: #1a1244;
+  --line: #2a1f58;
+  --text: #f3eeff;
+  --muted: #b8aee0;
+  --brand: #e6e0ff;
+  --danger: #ff8a8e;
+  --hero: #2e2170;
+  --hero-track: #463a8f;
+  --hero-bar: #5a4bb5;
+  --coach: #22355a;
+  --on-coach: #dce8f8;
+  --nav-on: #e6e0ff;
+  --on-nav-on: #1a1238;
+  --done: #7d74a3;
+  --tint-1: #251b55;
+  --tint-2: #3a1f3e;
+  --tint-3: #2e2566;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-card: var(--card);
+  --color-line: var(--line);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-brand: var(--brand);
+  --color-danger: var(--danger);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-hero: var(--hero);
+  --color-hero-track: var(--hero-track);
+  --color-hero-bar: var(--hero-bar);
+  --color-hero-muted: var(--hero-muted);
+  --color-coach: var(--coach);
+  --color-on-coach: var(--on-coach);
+  --color-nav-on: var(--nav-on);
+  --color-on-nav-on: var(--on-nav-on);
+  --color-done: var(--done);
+  --color-tint-1: var(--tint-1);
+  --color-tint-2: var(--tint-2);
+  --color-tint-3: var(--tint-3);
+  --font-sans: 'Inter Variable', system-ui, sans-serif;
+  --font-display: 'Space Grotesk Variable', 'Inter Variable', sans-serif;
+  --radius-tile: 28px;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
