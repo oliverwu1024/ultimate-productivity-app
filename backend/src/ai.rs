@@ -126,18 +126,28 @@ impl AiClient {
         self.daily_request_cap_pro
     }
 
+    /// Default daily request cap for a tier (no per-user override).
+    pub fn tier_cap(&self, is_pro: bool) -> i32 {
+        if is_pro {
+            self.daily_request_cap_pro
+        } else {
+            self.daily_request_cap_free
+        }
+    }
+
     /// Read today's request count and reject if the user has hit the cap.
     /// Call this *before* invoking Bedrock; pair with `record_usage` after a
     /// successful call.
     pub async fn check_quota(&self, pool: &PgPool, user_id: Uuid) -> Result<(), AppError> {
         // Pull the verification flag + tier in one round-trip so the gate
         // check and the cap selection share a single query.
-        let row: Option<(bool, bool)> =
-            sqlx::query_as("SELECT email_verified, is_pro FROM users WHERE id = $1")
-                .bind(user_id)
-                .fetch_optional(pool)
-                .await?;
-        let (verified, is_pro) = row.unwrap_or((false, false));
+        let row: Option<(bool, bool, Option<i32>)> = sqlx::query_as(
+            "SELECT email_verified, is_pro, ai_daily_limit FROM users WHERE id = $1",
+        )
+        .bind(user_id)
+        .fetch_optional(pool)
+        .await?;
+        let (verified, is_pro, override_cap) = row.unwrap_or((false, false, None));
 
         // Email-verification gate. Without this, a scripted attacker can
         // register N throwaway accounts and drain N × daily_cap Bedrock
@@ -149,11 +159,8 @@ impl AiClient {
             ));
         }
 
-        let cap = if is_pro {
-            self.daily_request_cap_pro
-        } else {
-            self.daily_request_cap_free
-        };
+        // An admin-set per-user limit wins over the tier default.
+        let cap = override_cap.unwrap_or_else(|| self.tier_cap(is_pro));
 
         let today = Utc::now().date_naive();
         let used: i32 = sqlx::query_scalar(

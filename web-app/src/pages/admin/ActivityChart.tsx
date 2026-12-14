@@ -9,7 +9,7 @@ export const ACTIVITY_KINDS = [
   { key: 'focus', label: 'admin.kind_focus', color: 'var(--act-focus)' },
   { key: 'checklist', label: 'admin.kind_checklist', color: 'var(--act-checklist)' },
   { key: 'calendar', label: 'admin.kind_calendar', color: 'var(--act-calendar)' },
-  { key: 'coach', label: 'admin.kind_coach', color: 'var(--act-coach)' },
+  { key: 'ai', label: 'admin.kind_ai', color: 'var(--act-ai)' },
   { key: 'alarms', label: 'admin.kind_alarm', color: 'var(--act-alarms)' },
 ] as const satisfies readonly { key: keyof Omit<AdminDailyActivity, 'date'>; label: string; color: string }[]
 

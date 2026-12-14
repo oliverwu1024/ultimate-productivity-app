@@ -19,14 +19,15 @@ const target = {
   install_source: 'play', suspended: false, events_30d: 7,
 }
 const days = Array.from({ length: 30 }, (_, i) => ({
-  date: isoDay(i - 29), sleep: i === 29 ? 1 : 0, focus: i === 29 ? 2 : 0, checklist: 0, calendar: 0, coach: 0, alarms: 0,
+  date: isoDay(i - 29), sleep: i === 29 ? 1 : 0, focus: i === 29 ? 2 : 0, checklist: 0, calendar: 0, ai: i === 28 ? 12 : 0, alarms: 0,
 }))
 const summary = {
   ...target, timezone: 'Asia/Manila', sleep_record_count: 1, session_count: 2, checklist_item_count: 0, calendar_event_count: 0,
   alarm_count: 0, ai_requests_total: 0, ai_input_tokens_total: 0, ai_output_tokens_total: 0, ai_estimated_cost_usd: 0,
   last_activity_at: null, device_model: 'Google Pixel 7a', os_version: 'Android 15 (API 35)',
   suspended_at: null, suspended_reason: null, daily_activity: days,
-  recent_activity: [{ kind: 'focus', at: new Date().toISOString() }],
+  ai_daily_limit: null, ai_default_limit: 50, ai_requests_today: 4, ai_requests_30d: 12, ai_estimated_cost_30d_usd: 0.4,
+  recent_activity: [{ kind: 'focus', at: new Date().toISOString(), n: 1 }, { kind: 'ai', at: new Date().toISOString(), n: 12 }],
 }
 
 function routes(extra: Record<string, (c: Call) => unknown> = {}) {
@@ -72,10 +73,31 @@ test('user panel shows build, 30-day activity and recent events', async ({ signe
   await page.getByRole('button', { name: /reviewer@example.com/ }).click()
   await expect(page.getByText('Google Pixel 7a')).toBeVisible()
   await expect(page.getByText('Asia/Manila')).toBeVisible()
-  await expect(page.getByRole('heading', { name: /Daily activity/ })).toContainText('3 events')
+  await expect(page.getByRole('heading', { name: /Daily activity/ })).toContainText('15 events')
   await page.getByRole('button', { name: 'Show table' }).click()
   await expect(page.getByRole('cell', { name: '2', exact: true })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Recent activity' })).toBeVisible()
+  await expect(page.getByText('AI · 12 requests that day')).toBeVisible()
+  await expect(page.getByText('4 / 50')).toBeVisible()
+})
+
+test('sets and resets a per-user AI daily limit', async ({ signedIn: page }) => {
+  let limit: number | null = null
+  const calls = await mockApi(page, routes({
+    'GET /admin/users/u2/summary': () => ({ ...summary, ai_daily_limit: limit }),
+    'POST /admin/users/u2/ai-limit': (c) => { limit = (c.body as { limit: number | null }).limit; return {} },
+  }))
+  await page.goto('/admin')
+  await page.getByRole('button', { name: /reviewer@example.com/ }).click()
+  const input = page.getByLabel(/Daily AI limit/)
+  await expect(input).toHaveValue('50')
+  await input.fill('25')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText('4 / 25')).toBeVisible()
+  await expect(page.getByText('(custom; default 50)')).toBeVisible()
+  await page.getByRole('button', { name: 'Reset to default' }).click()
+  await expect(page.getByText('4 / 50')).toBeVisible()
+  expect(calls.filter((c) => c.path === '/admin/users/u2/ai-limit').map((c) => c.body)).toEqual([{ limit: 25 }, { limit: null }])
 })
 
 test('suspend sends the reason; delete needs the typed email', async ({ signedIn: page }) => {
