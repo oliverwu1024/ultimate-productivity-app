@@ -250,10 +250,10 @@ async fn clip_upload_url(
     }
 
     let key = store.new_clip_key(user_id);
-    let put_url = store
-        .presign_put(&key)
-        .await
-        .map_err(|_| AppError::new(StatusCode::BAD_GATEWAY, "Failed to presign upload URL"))?;
+    let put_url = store.presign_put(&key).await.map_err(|e| {
+        tracing::error!("presign upload URL failed: {e:?}");
+        AppError::new(StatusCode::BAD_GATEWAY, "Failed to presign upload URL")
+    })?;
 
     Ok(Json(ClipUploadUrlResponse {
         put_url,
@@ -354,10 +354,10 @@ async fn clip_playback_url(
         .as_ref()
         .ok_or_else(|| AppError::new(StatusCode::NOT_FOUND, "Event has no clip"))?;
 
-    let get_url = store
-        .presign_get(key)
-        .await
-        .map_err(|_| AppError::new(StatusCode::BAD_GATEWAY, "Failed to presign playback URL"))?;
+    let get_url = store.presign_get(key).await.map_err(|e| {
+        tracing::error!("presign playback URL failed: {e:?}");
+        AppError::new(StatusCode::BAD_GATEWAY, "Failed to presign playback URL")
+    })?;
 
     Ok(Json(ClipPlaybackUrlResponse {
         get_url,

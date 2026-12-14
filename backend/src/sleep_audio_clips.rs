@@ -32,6 +32,9 @@ use std::time::Duration;
 
 use aws_sdk_s3 as s3;
 use s3::presigning::PresigningConfig;
+
+/// The SDK's error enum is large; boxed so every `Result` here stays small.
+pub type S3Error = Box<s3::Error>;
 use uuid::Uuid;
 
 const UPLOAD_TTL_SECS: u64 = 5 * 60; // 5 min — covers slow uploads on flaky LTE.
@@ -87,7 +90,7 @@ impl SleepAudioClipStore {
     /// Presigned PUT for the phone's direct upload. Pins method + content-type
     /// so the URL can't be re-purposed to upload a different MIME at the
     /// same key.
-    pub async fn presign_put(&self, key: &str) -> Result<String, s3::Error> {
+    pub async fn presign_put(&self, key: &str) -> Result<String, S3Error> {
         let cfg = PresigningConfig::expires_in(Duration::from_secs(UPLOAD_TTL_SECS))
             .expect("valid presign duration");
         let req = self
@@ -97,7 +100,8 @@ impl SleepAudioClipStore {
             .key(key)
             .content_type(CLIP_CONTENT_TYPE)
             .presigned(cfg)
-            .await?;
+            .await
+            .map_err(|e| Box::new(s3::Error::from(e)))?;
         Ok(req.uri().to_string())
     }
 
@@ -112,7 +116,7 @@ impl SleepAudioClipStore {
     /// `audio/mp4` on every GET so legacy objects play correctly without a
     /// re-upload, and new objects (already stored as `audio/mp4`) are
     /// unaffected.
-    pub async fn presign_get(&self, key: &str) -> Result<String, s3::Error> {
+    pub async fn presign_get(&self, key: &str) -> Result<String, S3Error> {
         let cfg = PresigningConfig::expires_in(Duration::from_secs(PLAYBACK_TTL_SECS))
             .expect("valid presign duration");
         let req = self
@@ -122,7 +126,8 @@ impl SleepAudioClipStore {
             .key(key)
             .response_content_type(CLIP_CONTENT_TYPE)
             .presigned(cfg)
-            .await?;
+            .await
+            .map_err(|e| Box::new(s3::Error::from(e)))?;
         Ok(req.uri().to_string())
     }
 
@@ -130,7 +135,7 @@ impl SleepAudioClipStore {
     /// row stays (stats are still accurate) but `clip_s3_key` is NULLed in
     /// the same transaction by the route handler so playback can't re-issue
     /// a now-broken GET URL.
-    pub async fn delete(&self, key: &str) -> Result<(), s3::Error> {
+    pub async fn delete(&self, key: &str) -> Result<(), S3Error> {
         self.s3
             .delete_object()
             .bucket(&self.bucket)
@@ -138,7 +143,7 @@ impl SleepAudioClipStore {
             .send()
             .await
             .map(|_| ())
-            .map_err(Into::into)
+            .map_err(|e| Box::new(s3::Error::from(e)))
     }
 
     /// §10.x-fix (v2.14.4) — Server-side fetch of clip bytes. Used by the
