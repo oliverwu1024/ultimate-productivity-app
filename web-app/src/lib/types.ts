@@ -158,3 +158,27 @@ export interface SleepAudioEvent {
   has_clip?: boolean
   clip_duration_ms?: number | null
 }
+
+export interface ChatMessage {
+  id: string
+  role: 'user' | 'assistant' | string
+  content: string
+  created_at: string
+}
+
+export interface ToolInvocation {
+  id: string
+  name: string
+  status: string
+  summary: string
+  committed?: boolean
+  committed_resource?: { kind: string; id: string; title?: string | null; due_date?: string | null } | null
+  proposed_event?: ParsedCalendarFields | null
+}
+
+export interface ChatSendResponse {
+  user_message: ChatMessage
+  assistant_message: ChatMessage
+  tool_invocations?: ToolInvocation[]
+  clarification_options?: string[] | null
+}
