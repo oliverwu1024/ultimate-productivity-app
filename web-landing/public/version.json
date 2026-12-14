@@ -1,6 +1,6 @@
 {
-  "versionCode": 152,
-  "versionName": "2.22.13",
-  "url": "https://ultiqapp.com/ultiq.2.22.13.apk",
-  "releaseNotes": "Sleep-talk fix: a bedtime story or song playing on your phone is no longer logged as sleep-talk. Plus library updates."
+  "versionCode": 153,
+  "versionName": "2.23.0",
+  "url": "https://ultiqapp.com/ultiq.2.23.0.apk",
+  "releaseNotes": "Under the hood: updated Android toolchain and libraries, and your sign-in and local database key now use a newer encryption library (moved over automatically)."
 }
