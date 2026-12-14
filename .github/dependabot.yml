@@ -55,6 +55,13 @@ updates:
       # Hold core/core-ktx at 1.18.x until the AGP 9 migration.
       - dependency-name: "androidx.core:*"
         update-types: ["version-update:semver-minor", "version-update:semver-major"]
+      # The Compose BOM past 2026.06 pulls Compose 1.13 / material3 1.5, which
+      # require compileSdk 37 + AGP 9.1 (same wall). Hold until the AGP 9 migration.
+      - dependency-name: "androidx.compose:compose-bom"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
+      # OkHttp 5.5 also fails on the AGP 8 toolchain. Patches within 5.4.x flow.
+      - dependency-name: "com.squareup.okhttp3:*"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
       # The Gradle wrapper: 9.x is incompatible with AGP 8.x (AGP relies on a
       # Gradle internal API removed in Gradle 9.6.0). Hold on 8.x until the AGP 9
       # migration. Dependabot has named the wrapper both ways, so pin both.
