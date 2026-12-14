@@ -20,6 +20,7 @@ object RetrofitClient {
     private fun buildApiService(tokenManager: TokenManager): ApiService {
         val builder = OkHttpClient.Builder()
             .addInterceptor(AuthInterceptor(tokenManager))
+            .addInterceptor(ClientInfoInterceptor())
             // Coach chat turns that fetch data make two Bedrock round-trips
             // (~15-30s). OkHttp's 10s default read timeout aborted them every
             // time — surfacing as a "server error" the moment you pick a
