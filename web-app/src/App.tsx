@@ -8,9 +8,9 @@ import { Placeholder } from '@/pages/Placeholder'
 import { Checklist } from '@/pages/checklist/Checklist'
 import { Calendar } from '@/pages/calendar/Calendar'
 import { Sleep } from '@/pages/sleep/Sleep'
+import { Focus } from '@/pages/focus/Focus'
 
 const PLACEHOLDERS = [
-  ['focus', 'nav.focus'],
   ['correlations', 'nav.correlations'],
   ['reports', 'nav.reports'],
   ['chat', 'nav.coach'],
@@ -28,6 +28,7 @@ export default function App() {
           <Route path="checklist" element={<Checklist />} />
           <Route path="calendar" element={<Calendar />} />
           <Route path="sleep" element={<Sleep />} />
+          <Route path="focus" element={<Focus />} />
           {PLACEHOLDERS.map(([path, key]) => (
             <Route key={path} path={path} element={<Placeholder titleKey={key} />} />
           ))}

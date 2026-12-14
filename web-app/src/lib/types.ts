@@ -35,9 +35,14 @@ export interface ProductivitySession {
 
 export interface SessionStats {
   total_focus_minutes_today: number
+  total_focus_minutes_week: number
   sessions_completed_today: number
+  sessions_completed_week: number
   current_streak_days: number
   longest_streak_days: number
+  avg_phone_pickups_per_session: number
+  total_phone_pickups_today: number
+  top_tags: { tag: string; total_minutes: number; session_count: number }[]
 }
 
 export interface ChecklistItem {
