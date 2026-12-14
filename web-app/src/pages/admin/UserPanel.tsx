@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ConfirmDialog, Modal } from '@/components/Modal'
@@ -9,12 +9,13 @@ import { ActivityChart } from './ActivityChart'
 import { INSTALL_LABEL, timeAgo } from './format'
 
 const KIND_LABEL: Record<ActivityKind, string> = {
-  sleep: 'admin.kind_sleep',
-  focus: 'admin.kind_focus',
-  checklist: 'admin.kind_checklist',
-  calendar: 'admin.kind_calendar',
-  coach: 'admin.kind_coach',
-  alarm: 'admin.kind_alarm',
+  sleep: 'admin.event_sleep',
+  focus: 'admin.event_focus',
+  checklist_added: 'admin.event_checklist_added',
+  checklist_done: 'admin.event_checklist_done',
+  calendar: 'admin.event_calendar',
+  ai: 'admin.event_ai',
+  alarm: 'admin.event_alarm',
 }
 
 const localTime = (iso: string, lang: string) =>
@@ -55,25 +56,38 @@ export function UserPanel({ id, onDeleted }: { id: string; onDeleted: () => void
     return <p className="pb-3 pl-7 text-sm text-danger">{t('admin.summary_load_error', { status: st, error: q.error.message })}</p>
   }
   const s = q.data
-  const facts: [string, string | number][] = [
-    ['admin.joined', s.created_at.slice(0, 10)],
-    ['admin.last_seen', s.last_seen_at ? timeAgo(s.last_seen_at, lang) : t('admin.never')],
-    ['admin.platform', s.last_client ? t(`admin.client_${s.last_client}`) : '—'],
-    ['admin.app_version', s.app_version ?? t('admin.unknown')],
-    ['admin.install_source', s.install_source ? t(INSTALL_LABEL[s.install_source]) : t('admin.unknown')],
-    ['admin.device', s.device_model ?? t('admin.unknown')],
-    ['admin.os', s.os_version ?? t('admin.unknown')],
-    ['admin.timezone', s.timezone],
-    ['admin.verified', s.email_verified ? t('admin.yes') : t('admin.no')],
-    ['admin.pro', s.is_pro ? t('admin.yes') : t('admin.no')],
-    ['admin.sleep_records', s.sleep_record_count],
-    ['admin.focus_sessions', s.session_count],
-    ['admin.checklist_items', s.checklist_item_count],
-    ['admin.calendar_events', s.calendar_event_count],
-    ['admin.alarms', s.alarm_count],
-    ['admin.ai_requests', s.ai_requests_total],
-    ['admin.ai_input_tokens', s.ai_input_tokens_total],
-    ['admin.ai_cost_est', `$${s.ai_estimated_cost_usd.toFixed(2)}`],
+  const groups: { title: string; note?: string; rows: [string, string | number][] }[] = [
+    {
+      title: 'admin.group_account',
+      rows: [
+        ['admin.joined', s.created_at.slice(0, 10)],
+        ['admin.last_seen', s.last_seen_at ? timeAgo(s.last_seen_at, lang) : t('admin.never')],
+        ['admin.verified', s.email_verified ? t('admin.yes') : t('admin.no')],
+        ['admin.pro', s.is_pro ? t('admin.yes') : t('admin.no')],
+        ['admin.timezone', s.timezone],
+      ],
+    },
+    {
+      title: 'admin.group_device',
+      rows: [
+        ['admin.platform', s.last_client ? t(`admin.client_${s.last_client}`) : '—'],
+        ['admin.app_version', s.app_version ?? t('admin.unknown')],
+        ['admin.install_source', s.install_source ? t(INSTALL_LABEL[s.install_source]) : t('admin.unknown')],
+        ['admin.device', s.device_model ?? t('admin.unknown')],
+        ['admin.os', s.os_version ?? t('admin.unknown')],
+      ],
+    },
+    {
+      title: 'admin.group_stored',
+      note: 'admin.group_stored_note',
+      rows: [
+        ['admin.sleep_records', s.sleep_record_count],
+        ['admin.focus_sessions', s.session_count],
+        ['admin.checklist_items', s.checklist_item_count],
+        ['admin.calendar_events', s.calendar_event_count],
+        ['admin.alarms', s.alarm_count],
+      ],
+    },
   ]
 
   return (
@@ -85,13 +99,12 @@ export function UserPanel({ id, onDeleted }: { id: string; onDeleted: () => void
         </p>
       )}
 
-      <dl className="grid grid-cols-1 gap-x-6 gap-y-1.5 text-sm sm:grid-cols-2 lg:grid-cols-3">
-        {facts.map(([k, v]) => (
-          <div key={k} className="flex justify-between gap-3">
-            <dt className="text-muted">{t(k)}</dt><dd className="truncate text-right font-semibold tabular-nums">{v}</dd>
-          </div>
+      <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-4">
+        {groups.map((g) => (
+          <FactGroup key={g.title} title={t(g.title)} note={g.note && t(g.note)} rows={g.rows.map(([k, v]) => [t(k), v])} />
         ))}
-      </dl>
+        <AiUsage s={s} onSaved={refresh} />
+      </div>
 
       <ActivityChart days={s.daily_activity} />
 
@@ -101,7 +114,7 @@ export function UserPanel({ id, onDeleted }: { id: string; onDeleted: () => void
           <ol className="flex max-h-64 flex-col overflow-y-auto text-sm">
             {s.recent_activity.map((e, i) => (
               <li key={i} className="flex justify-between gap-3 border-t border-line py-1.5 first:border-t-0">
-                <span>{t(KIND_LABEL[e.kind])}</span>
+                <span>{t(KIND_LABEL[e.kind], { count: e.n })}</span>
                 <span className="text-muted tabular-nums" title={e.at}>{localTime(e.at, lang)}</span>
               </li>
             ))}
@@ -220,5 +233,85 @@ function DeleteDialog({ email, pending, error, onConfirm, onCancel }: {
         </button>
       </div>
     </Modal>
+  )
+}
+
+function FactGroup({ title, note, rows, children }: {
+  title: string; note?: string; rows: [string, string | number][]; children?: ReactNode
+}) {
+  return (
+    <section className="flex flex-col gap-1.5">
+      <h3 className="text-xs font-semibold tracking-wide text-muted uppercase">{title}</h3>
+      {note && <p className="-mt-1 text-xs text-muted">{note}</p>}
+      <dl className="flex flex-col gap-1 text-sm">
+        {rows.map(([k, v]) => (
+          <div key={k} className="flex justify-between gap-3">
+            <dt className="text-muted">{k}</dt><dd className="truncate text-right font-semibold tabular-nums">{v}</dd>
+          </div>
+        ))}
+      </dl>
+      {children}
+    </section>
+  )
+}
+
+const MAX_AI_LIMIT = 1000
+
+/** AI usage by period + the per-user daily limit editor. */
+function AiUsage({ s, onSaved }: { s: AdminUserSummary; onSaved: () => void }) {
+  const { t } = useTranslation()
+  const limit = s.ai_daily_limit ?? s.ai_default_limit
+  const [draft, setDraft] = useState(String(limit))
+  const save = useMutation({
+    mutationFn: (value: number | null) => api.post(`/admin/users/${s.id}/ai-limit`, { limit: value }),
+    onSuccess: (_d, value) => { setDraft(String(value ?? s.ai_default_limit)); onSaved() },
+  })
+  const n = Number(draft)
+  const valid = draft.trim() !== '' && Number.isInteger(n) && n >= 0 && n <= MAX_AI_LIMIT
+  const usd = (v: number) => `$${v.toFixed(2)}`
+  return (
+    <FactGroup
+      title={t('admin.group_ai')}
+      note={t('admin.ai_cost_note')}
+      rows={[
+        [t('admin.ai_today'), `${s.ai_requests_today} / ${limit}`],
+        [t('admin.ai_30d'), `${s.ai_requests_30d} · ${usd(s.ai_estimated_cost_30d_usd)}`],
+        [t('admin.ai_all_time'), `${s.ai_requests_total} · ${usd(s.ai_estimated_cost_usd)}`],
+      ]}
+    >
+      <form
+        className="mt-2 flex flex-col gap-1.5"
+        onSubmit={(e) => { e.preventDefault(); if (valid) save.mutate(n) }}
+      >
+        <label htmlFor={`ai-limit-${s.id}`} className="text-sm font-semibold">
+          {t('admin.ai_daily_limit')}{' '}
+          <span className="font-normal text-muted">
+            {s.ai_daily_limit === null ? t('admin.ai_limit_default') : t('admin.ai_limit_custom', { n: s.ai_default_limit })}
+          </span>
+        </label>
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            id={`ai-limit-${s.id}`}
+            type="number"
+            inputMode="numeric"
+            min={0}
+            max={MAX_AI_LIMIT}
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            className="h-10 w-24 rounded-full border border-line bg-card px-4 text-sm text-text outline-none focus:border-brand"
+          />
+          <button type="submit" disabled={!valid || save.isPending || n === s.ai_daily_limit} className="h-10 rounded-full bg-nav-on px-4 text-sm font-semibold text-on-nav-on disabled:opacity-50">
+            {t('common.save')}
+          </button>
+          {s.ai_daily_limit !== null && (
+            <button type="button" onClick={() => save.mutate(null)} disabled={save.isPending} className="h-10 px-2 text-sm font-semibold text-brand hover:underline">
+              {t('admin.ai_limit_reset')}
+            </button>
+          )}
+        </div>
+        {!valid && <p className="text-xs text-danger">{t('admin.ai_limit_invalid', { max: MAX_AI_LIMIT })}</p>}
+        {save.error && <p role="alert" className="text-xs text-danger">{save.error.message}</p>}
+      </form>
+    </FactGroup>
   )
 }

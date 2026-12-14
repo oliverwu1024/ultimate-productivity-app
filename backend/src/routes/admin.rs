@@ -27,6 +27,7 @@ pub fn router() -> Router<AppState> {
         .route("/admin/users/:id/suspend", post(admin_suspend))
         .route("/admin/users/:id/unsuspend", post(admin_unsuspend))
         .route("/admin/users/:id/delete", post(admin_delete_user))
+        .route("/admin/users/:id/ai-limit", post(admin_set_ai_limit))
         // §v2.16.2 — One-off diagnostic for the stuck sleep-audio upload bug.
         // Returns the queries we'd otherwise run via psql, given that the
         // production RDS is private-VPC. To be removed once the root cause
@@ -204,7 +205,8 @@ pub struct AdminUserEntry {
     /// 'play' | 'apk' | 'other'; None = Android build too old to report it.
     pub install_source: Option<String>,
     pub suspended: bool,
-    /// Tracked events (sleep, focus, checklist, calendar, coach, alarms)
+    /// Tracked events (sleep, focus, checklist added/done, calendar, AI
+    /// requests, alarms)
     /// in the last 30 days.
     pub events_30d: i64,
 }
@@ -290,12 +292,12 @@ const EVENTS_30D_LATERAL: &str = "
         SELECT (
             (SELECT COUNT(*) FROM sleep_records s WHERE s.user_id = u.id AND s.actual_wake_time >= NOW() - INTERVAL '30 days')
           + (SELECT COUNT(*) FROM productivity_sessions p WHERE p.user_id = u.id AND p.started_at >= NOW() - INTERVAL '30 days')
+          + (SELECT COUNT(*) FROM checklist_items c WHERE c.user_id = u.id AND c.created_at >= NOW() - INTERVAL '30 days')
           + (SELECT COUNT(*) FROM checklist_items c WHERE c.user_id = u.id AND c.completed_at >= NOW() - INTERVAL '30 days')
           + (SELECT COUNT(*) FROM checklist_completions cc JOIN checklist_items ci ON ci.id = cc.item_id
                 WHERE ci.user_id = u.id AND cc.completed_at >= NOW() - INTERVAL '30 days')
           + (SELECT COUNT(*) FROM calendar_events e WHERE e.user_id = u.id AND e.created_at >= NOW() - INTERVAL '30 days')
-          + (SELECT COUNT(*) FROM ai_messages m JOIN ai_conversations ac ON ac.id = m.conversation_id
-                WHERE ac.user_id = u.id AND m.role = 'user' AND m.created_at >= NOW() - INTERVAL '30 days')
+          + (SELECT COALESCE(SUM(q.requests_used), 0) FROM ai_quota q WHERE q.user_id = u.id AND q.day >= CURRENT_DATE - 29)
           + (SELECT COUNT(*) FROM alarm_events a WHERE a.user_id = u.id AND a.fired_at >= NOW() - INTERVAL '30 days')
         )::BIGINT AS n
     ) act ON TRUE";
@@ -446,6 +448,14 @@ pub struct AdminUserSummary {
     pub os_version: Option<String>,
     pub suspended_at: Option<DateTime<Utc>>,
     pub suspended_reason: Option<String>,
+    /// Admin-set daily AI request limit; None = tier default.
+    pub ai_daily_limit: Option<i32>,
+    /// The tier default (free / Pro) the override replaces.
+    pub ai_default_limit: i32,
+    /// AI requests today (UTC day, the same day the limit counts).
+    pub ai_requests_today: i64,
+    pub ai_requests_30d: i64,
+    pub ai_estimated_cost_30d_usd: f64,
     /// Last 30 days, oldest first, bucketed by the user's own timezone.
     pub daily_activity: Vec<DailyActivity>,
     /// Newest first. Kind + time only — never the content of anything.
@@ -459,35 +469,42 @@ pub struct DailyActivity {
     pub focus: i64,
     pub checklist: i64,
     pub calendar: i64,
-    pub coach: i64,
+    /// AI requests (every feature: Coach, insights, quick-add parse, ...).
+    pub ai: i64,
     pub alarms: i64,
 }
 
 #[derive(Debug, Serialize, sqlx::FromRow)]
 pub struct ActivityEvent {
-    /// sleep | focus | checklist | calendar | coach | alarm
+    /// sleep | focus | checklist_added | checklist_done | calendar | ai | alarm
     pub kind: String,
     pub at: DateTime<Utc>,
+    /// How many: 1 for everything except `ai`, which is one row per day
+    /// carrying that day's request count (at the time of the last request).
+    pub n: i64,
 }
 
 const RECENT_ACTIVITY_LIMIT: i64 = 25;
 
-/// Every tracked event for `$1` as (kind, ts), with `{since}` substituted
+/// Every tracked event for `$1` as (kind, ts, n), with `{since}` substituted
 /// into each branch's time filter. Event time per kind: sleep = wake time,
-/// focus = start, checklist = completion (incl. recurring completions),
-/// calendar = created, coach = a message the user sent, alarm = fired.
+/// focus = start, checklist_added = created, checklist_done = completed (incl.
+/// recurring completions), calendar = created, alarm = fired, ai = the last
+/// request of each day with n = that day's request count (AI usage is only
+/// stored per day, and it covers every AI feature, not just Coach chat).
 fn activity_union(since: &str, per_branch_limit: Option<i64>) -> String {
     let tail = per_branch_limit
         .map(|n| format!(" ORDER BY 2 DESC LIMIT {n}"))
         .unwrap_or_default();
     let branches = [
-        "SELECT 'sleep' AS kind, actual_wake_time AS ts FROM sleep_records WHERE user_id = $1 AND actual_wake_time >= {since}".to_string(),
-        "SELECT 'focus', started_at FROM productivity_sessions WHERE user_id = $1 AND started_at >= {since}".to_string(),
-        "SELECT 'checklist', completed_at FROM checklist_items WHERE user_id = $1 AND completed_at >= {since}".to_string(),
-        "SELECT 'checklist', cc.completed_at FROM checklist_completions cc JOIN checklist_items ci ON ci.id = cc.item_id WHERE ci.user_id = $1 AND cc.completed_at >= {since}".to_string(),
-        "SELECT 'calendar', created_at FROM calendar_events WHERE user_id = $1 AND created_at >= {since}".to_string(),
-        "SELECT 'coach', m.created_at FROM ai_messages m JOIN ai_conversations c ON c.id = m.conversation_id WHERE c.user_id = $1 AND m.role = 'user' AND m.created_at >= {since}".to_string(),
-        "SELECT 'alarm', fired_at FROM alarm_events WHERE user_id = $1 AND fired_at >= {since}".to_string(),
+        "SELECT 'sleep' AS kind, actual_wake_time AS ts, 1::BIGINT AS n FROM sleep_records WHERE user_id = $1 AND actual_wake_time >= {since}",
+        "SELECT 'focus', started_at, 1 FROM productivity_sessions WHERE user_id = $1 AND started_at >= {since}",
+        "SELECT 'checklist_added', created_at, 1 FROM checklist_items WHERE user_id = $1 AND created_at >= {since}",
+        "SELECT 'checklist_done', completed_at, 1 FROM checklist_items WHERE user_id = $1 AND completed_at >= {since}",
+        "SELECT 'checklist_done', cc.completed_at, 1 FROM checklist_completions cc JOIN checklist_items ci ON ci.id = cc.item_id WHERE ci.user_id = $1 AND cc.completed_at >= {since}",
+        "SELECT 'calendar', created_at, 1 FROM calendar_events WHERE user_id = $1 AND created_at >= {since}",
+        "SELECT 'ai', updated_at, requests_used::BIGINT FROM ai_quota WHERE user_id = $1 AND requests_used > 0 AND updated_at >= {since}",
+        "SELECT 'alarm', fired_at, 1 FROM alarm_events WHERE user_id = $1 AND fired_at >= {since}",
     ];
     branches
         .iter()
@@ -511,15 +528,33 @@ async fn admin_user_summary(
     )
     .await;
 
-    let user: Option<(String, DateTime<Utc>, bool, bool, bool, String)> = sqlx::query_as(
-        "SELECT email, created_at, is_admin, is_pro, email_verified, timezone
+    #[allow(clippy::type_complexity)]
+    let user: Option<(String, DateTime<Utc>, bool, bool, bool, String, Option<i32>)> =
+        sqlx::query_as(
+            "SELECT email, created_at, is_admin, is_pro, email_verified, timezone, ai_daily_limit
          FROM users WHERE id = $1",
+        )
+        .bind(target_id)
+        .fetch_optional(&state.pool)
+        .await?;
+    let (email, created_at, is_admin, is_pro, email_verified, timezone, ai_daily_limit) =
+        user.ok_or_else(|| AppError::new(StatusCode::NOT_FOUND, "User not found"))?;
+
+    // Same UTC day the quota check counts against.
+    let ai_recent: (i64, i64, i64, i64, i64, i64) = sqlx::query_as(
+        "SELECT
+            COALESCE(SUM(requests_used) FILTER (WHERE day = $2), 0)::BIGINT,
+            COALESCE(SUM(requests_used), 0)::BIGINT,
+            COALESCE(SUM(input_tokens_used), 0)::BIGINT,
+            COALESCE(SUM(output_tokens_used), 0)::BIGINT,
+            COALESCE(SUM(cache_read_tokens), 0)::BIGINT,
+            COALESCE(SUM(cache_write_tokens), 0)::BIGINT
+         FROM ai_quota WHERE user_id = $1 AND day >= $2 - 29",
     )
     .bind(target_id)
-    .fetch_optional(&state.pool)
+    .bind(Utc::now().date_naive())
+    .fetch_one(&state.pool)
     .await?;
-    let (email, created_at, is_admin, is_pro, email_verified, timezone) =
-        user.ok_or_else(|| AppError::new(StatusCode::NOT_FOUND, "User not found"))?;
 
     #[allow(clippy::type_complexity)]
     let client: (
@@ -553,12 +588,12 @@ async fn admin_user_summary(
                 )::DATE AS date
               )
          SELECT d.date,
-                COUNT(*) FILTER (WHERE ev.kind = 'sleep')::BIGINT     AS sleep,
-                COUNT(*) FILTER (WHERE ev.kind = 'focus')::BIGINT     AS focus,
-                COUNT(*) FILTER (WHERE ev.kind = 'checklist')::BIGINT AS checklist,
-                COUNT(*) FILTER (WHERE ev.kind = 'calendar')::BIGINT  AS calendar,
-                COUNT(*) FILTER (WHERE ev.kind = 'coach')::BIGINT     AS coach,
-                COUNT(*) FILTER (WHERE ev.kind = 'alarm')::BIGINT     AS alarms
+                COALESCE(SUM(ev.n) FILTER (WHERE ev.kind = 'sleep'), 0)::BIGINT    AS sleep,
+                COALESCE(SUM(ev.n) FILTER (WHERE ev.kind = 'focus'), 0)::BIGINT    AS focus,
+                COALESCE(SUM(ev.n) FILTER (WHERE ev.kind IN ('checklist_added', 'checklist_done')), 0)::BIGINT AS checklist,
+                COALESCE(SUM(ev.n) FILTER (WHERE ev.kind = 'calendar'), 0)::BIGINT AS calendar,
+                COALESCE(SUM(ev.n) FILTER (WHERE ev.kind = 'ai'), 0)::BIGINT       AS ai,
+                COALESCE(SUM(ev.n) FILTER (WHERE ev.kind = 'alarm'), 0)::BIGINT    AS alarms
            FROM days d
            LEFT JOIN ev ON (ev.ts AT TIME ZONE $2)::DATE = d.date
           GROUP BY d.date
@@ -574,7 +609,7 @@ async fn admin_user_summary(
         .await?;
 
     let recent_sql = format!(
-        "SELECT kind, ts AS at FROM ({union}) ev ORDER BY ts DESC LIMIT {RECENT_ACTIVITY_LIMIT}",
+        "SELECT kind, ts AS at, n FROM ({union}) ev ORDER BY ts DESC LIMIT {RECENT_ACTIVITY_LIMIT}",
         union = activity_union("'-infinity'::TIMESTAMPTZ", Some(RECENT_ACTIVITY_LIMIT)),
     );
     let recent_activity: Vec<ActivityEvent> = sqlx::query_as(sqlx::AssertSqlSafe(recent_sql))
@@ -652,6 +687,16 @@ async fn admin_user_summary(
         os_version: client.5,
         suspended_at: client.6,
         suspended_reason: client.7,
+        ai_daily_limit,
+        ai_default_limit: state.ai.tier_cap(is_pro),
+        ai_requests_today: ai_recent.0,
+        ai_requests_30d: ai_recent.1,
+        ai_estimated_cost_30d_usd: estimate_bedrock_cost(
+            ai_recent.2,
+            ai_recent.3,
+            ai_recent.4,
+            ai_recent.5,
+        ),
         daily_activity,
         recent_activity,
     }))
@@ -1027,6 +1072,52 @@ async fn admin_unsuspend(
         "POST /admin/users/:id/unsuspend",
         Some(target_id),
         None,
+        admin.ip.as_deref(),
+    )
+    .await;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Upper bound for an admin-set limit — above the Pro default, so a typo
+/// can't hand out unlimited AI.
+const MAX_AI_DAILY_LIMIT: i32 = 1000;
+
+#[derive(Debug, Deserialize)]
+pub struct AiLimitRequest {
+    /// Requests per day; null = back to the tier default.
+    pub limit: Option<i32>,
+}
+
+/// Override (or clear) one user's daily AI request limit. Works on any
+/// account, including admins — it only lowers or raises a cost cap.
+async fn admin_set_ai_limit(
+    State(state): State<AppState>,
+    admin: AdminUser,
+    Path(target_id): Path<Uuid>,
+    Json(input): Json<AiLimitRequest>,
+) -> Result<StatusCode, AppError> {
+    if let Some(n) = input.limit {
+        if !(0..=MAX_AI_DAILY_LIMIT).contains(&n) {
+            return Err(AppError::new(
+                StatusCode::BAD_REQUEST,
+                format!("Limit must be between 0 and {MAX_AI_DAILY_LIMIT}"),
+            ));
+        }
+    }
+    let result = sqlx::query("UPDATE users SET ai_daily_limit = $2 WHERE id = $1")
+        .bind(target_id)
+        .bind(input.limit)
+        .execute(&state.pool)
+        .await?;
+    if result.rows_affected() == 0 {
+        return Err(AppError::new(StatusCode::NOT_FOUND, "User not found"));
+    }
+    record_admin_action(
+        &state.pool,
+        admin.id,
+        "POST /admin/users/:id/ai-limit",
+        Some(target_id),
+        Some(serde_json::json!({ "limit": input.limit })),
         admin.ip.as_deref(),
     )
     .await;
@@ -1478,7 +1569,7 @@ mod tests {
     fn activity_union_substitutes_since_and_limits_each_branch() {
         let sql = activity_union("NOW()", Some(5));
         assert!(!sql.contains("{since}"));
-        assert_eq!(sql.matches("LIMIT 5").count(), 7);
-        assert_eq!(sql.matches("UNION ALL").count(), 6);
+        assert_eq!(sql.matches("LIMIT 5").count(), 8);
+        assert_eq!(sql.matches("UNION ALL").count(), 7);
     }
 }

@@ -211,10 +211,10 @@ export interface AdminDailyActivity {
   focus: number
   checklist: number
   calendar: number
-  coach: number
+  ai: number
   alarms: number
 }
-export type ActivityKind = 'sleep' | 'focus' | 'checklist' | 'calendar' | 'coach' | 'alarm'
+export type ActivityKind = 'sleep' | 'focus' | 'checklist_added' | 'checklist_done' | 'calendar' | 'ai' | 'alarm'
 export interface AdminUserSummary {
   id: string
   email: string
@@ -241,8 +241,13 @@ export interface AdminUserSummary {
   os_version: string | null
   suspended_at: string | null
   suspended_reason: string | null
+  ai_daily_limit: number | null
+  ai_default_limit: number
+  ai_requests_today: number
+  ai_requests_30d: number
+  ai_estimated_cost_30d_usd: number
   daily_activity: AdminDailyActivity[]
-  recent_activity: { kind: ActivityKind; at: string }[]
+  recent_activity: { kind: ActivityKind; at: string; n: number }[]
 }
 export interface AdminMetrics {
   user_counts: { total: number; verified: number; pro: number; admin: number; signups_24h: number; signups_7d: number; suspended: number }
