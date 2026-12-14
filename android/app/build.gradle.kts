@@ -138,7 +138,7 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp-sse:5.5.1")
 
     // DataStore (still used by other prefs; auth tokens moved to EncryptedSharedPreferences)
-    implementation("androidx.datastore:datastore-preferences:1.1.1")
+    implementation("androidx.datastore:datastore-preferences:1.3.0")
 
     // Auth tokens + DB passphrase: Tink AEAD, keyset wrapped by an Android
     // Keystore key (util/secure/SecureStore.kt).
