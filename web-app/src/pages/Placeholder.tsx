@@ -1,12 +1,14 @@
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
 import { Tile } from '@/components/Tile'
 
+/** 404 inside the signed-in shell. */
 export function Placeholder({ titleKey }: { titleKey: string }) {
   const { t } = useTranslation()
   return (
-    <Tile>
+    <Tile className="border border-line bg-card">
       <h1 className="font-display text-3xl font-bold text-brand">{t(titleKey)}</h1>
-      <p className="mt-2 text-muted">Not ported to the new dashboard yet.</p>
+      <Link to="/" className="mt-3 inline-block font-semibold text-brand underline underline-offset-4">{t('nav.overview')} →</Link>
     </Tile>
   )
 }

@@ -5,6 +5,7 @@ import clsx from 'clsx'
 import { useLogout, useMe } from '@/lib/auth'
 import { useSyncEvents } from '@/lib/sse'
 import { LanguageSelect, Logo, ThemeToggle } from './Controls'
+import { VerifyBanner } from './VerifyBanner'
 
 const NAV = [
   { to: '/', key: 'nav.overview' },
@@ -71,6 +72,7 @@ export function AppShell() {
             </button>
           </div>
         </header>
+        <VerifyBanner />
         <Outlet />
       </div>
     </div>
