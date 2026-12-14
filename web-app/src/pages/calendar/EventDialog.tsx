@@ -7,7 +7,8 @@ import { hhmm } from '@/lib/dates'
 import { CATEGORIES, CATEGORY_COLOR, PRIORITIES, fromLocalInput, isAllDay, localDay, toLocalInput } from '@/lib/calendar'
 import { useDeleteEvent, useSaveEvent } from '@/lib/queries'
 import type { CalendarEvent, EventCategory, EventPriority, ParsedCalendarFields } from '@/lib/types'
-import { buttonClass, ConfirmDialog, fieldClass, labelClass, Modal } from '@/components/Modal'
+import { ConfirmDialog, Modal } from '@/components/Modal'
+import { buttonClass, fieldClass, labelClass } from '@/components/styles'
 
 const REMINDERS: [number, string][] = [
   [5, 'cal.reminder_5m'], [15, 'cal.reminder_15m'], [30, 'cal.reminder_30m'], [60, 'cal.reminder_1h'],

@@ -1,12 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import clsx from 'clsx'
+import { RANGES } from '@/lib/ranges'
 
-export const RANGES = [
-  { key: 'common.range_week', days: 7, stats: 'week' },
-  { key: 'common.range_month', days: 30, stats: 'month' },
-  { key: 'common.range_90d', days: 90, stats: 'month' },
-] as const
-export type Range = (typeof RANGES)[number]
 
 /** Week / Month / 90d pill group used by the analytics pages. */
 export function RangeToggle({ value, onChange }: { value: number; onChange: (i: number) => void }) {

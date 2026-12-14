@@ -9,6 +9,7 @@ import { addDays, isoDate } from '@/lib/dates'
 import { EVENT_COLOR, EVENT_LABEL, sleepDay } from '@/lib/sleep'
 import { useDeleteClip, useSleepAudio } from '@/lib/queries'
 import type { SleepAudioEvent, SleepRecord } from '@/lib/types'
+import { useToday } from '@/lib/clock'
 
 const timeWithSeconds = (ts: string) => new Date(ts).toLocaleTimeString('en-GB', { hour12: false })
 const clipLength = (ms?: number | null) => (ms ? `${Math.round(ms / 1000)}s` : '')
@@ -19,11 +20,12 @@ export function SleepSounds({ record }: { record: SleepRecord }) {
   const { t, i18n } = useTranslation()
   const { data } = useSleepAudio(record.id)
   const [playing, setPlaying] = useState<string | null>(null)
+  const today = useToday()
   const events = [...(data ?? [])].sort((a, b) => a.started_at.localeCompare(b.started_at))
   if (events.length === 0) return null
 
   const night = sleepDay(record.actual_bedtime)
-  const label = night === isoDate(addDays(new Date(), -1)) || night === isoDate(new Date())
+  const label = night === isoDate(addDays(today, -1)) || night === isoDate(today)
     ? t('slp.last_night')
     : new Intl.DateTimeFormat(i18n.language, { weekday: 'long', day: 'numeric', month: 'short' }).format(new Date(`${night}T12:00`))
   const count = (type: string) => events.filter((e) => e.event_type === type).length

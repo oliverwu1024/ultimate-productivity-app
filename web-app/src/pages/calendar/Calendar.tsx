@@ -1,16 +1,17 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChevronLeft, ChevronRight, Plus, Repeat, Sparkles } from 'lucide-react'
 import clsx from 'clsx'
 import { Tile } from '@/components/Tile'
 import { AiParseDialog } from '@/components/AiParseDialog'
-import { buttonClass } from '@/components/Modal'
+import { buttonClass } from '@/components/styles'
 import { isoDate } from '@/lib/dates'
 import { isMultiDay, monthGrid, ribbonColor, spansDay, timeRange } from '@/lib/calendar'
 import { keys, useCalendar, useToggleEventDone } from '@/lib/queries'
 import type { CalendarEvent, ParsedCalendarFields } from '@/lib/types'
 import { EventDialog } from './EventDialog'
 import { CalendarAnalytics } from './CalendarAnalytics'
+import { useNow, useToday } from '@/lib/clock'
 
 type DialogState = { kind: 'closed' } | { kind: 'add'; prefill?: ParsedCalendarFields } | { kind: 'edit'; event: CalendarEvent }
 
@@ -18,7 +19,7 @@ const firstOf = (d: Date) => new Date(d.getFullYear(), d.getMonth(), 1)
 
 export function Calendar() {
   const { t, i18n } = useTranslation()
-  const today = useMemo(() => new Date(new Date().setHours(0, 0, 0, 0)), [])
+  const today = useToday()
   const [month, setMonth] = useState(() => firstOf(today))
   const [selected, setSelected] = useState(today)
   const [dialog, setDialog] = useState<DialogState>({ kind: 'closed' })
@@ -37,7 +38,7 @@ export function Calendar() {
 
   const monthTitle = new Intl.DateTimeFormat(i18n.language, { month: 'long', year: 'numeric' }).format(month)
   const weekdays = Array.from({ length: 7 }, (_, i) => new Intl.DateTimeFormat(i18n.language, { weekday: 'short' }).format(new Date(2024, 0, 1 + i)))
-  const now = Date.now()
+  const now = useNow()
 
   const shiftMonth = (n: number) => setMonth(new Date(month.getFullYear(), month.getMonth() + n, 1))
   const goToday = () => { setMonth(firstOf(today)); setSelected(today) }

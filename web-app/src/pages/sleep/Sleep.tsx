@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import clsx from 'clsx'
 import { Eyebrow, Tile } from '@/components/Tile'
@@ -7,11 +7,13 @@ import { sleepDay, sleepMinutes } from '@/lib/sleep'
 import { useSleep, useSleepStats } from '@/lib/queries'
 import type { SleepRecord } from '@/lib/types'
 import { SleepSounds } from './SleepSounds'
-import { RANGES, RangeToggle } from '@/components/RangeToggle'
+import { RangeToggle } from '@/components/RangeToggle'
+import { RANGES } from '@/lib/ranges'
+import { useToday } from '@/lib/clock'
 
 export function Sleep() {
   const { t, i18n } = useTranslation()
-  const today = useMemo(() => new Date(new Date().setHours(0, 0, 0, 0)), [])
+  const today = useToday()
   const [rangeIdx, setRangeIdx] = useState(1)
   const range = RANGES[rangeIdx]
   const start = addDays(today, -(range.days - 1))

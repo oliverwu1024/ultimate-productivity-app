@@ -1,6 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback } from 'react'
-import { Navigate, Outlet, useLocation } from 'react-router'
 import i18n, { LOCALES, setLanguage, type LocaleTag } from './i18n'
 import { api, auth } from './api'
 import { keys } from './queries'
@@ -58,24 +57,4 @@ export async function syncLanguage(tag: string) {
   try {
     await api.patch('/auth/me', { preferences: { app_language: tag } })
   } catch { /* server keeps its previous value until the next change */ }
-}
-
-/** Route guard: no token → /login; token but /auth/me failed → clear + /login. */
-export function RequireAuth() {
-  const location = useLocation()
-  const me = useMe()
-  if (!auth.token() || me.isError) {
-    if (me.isError) auth.clear()
-    return <Navigate to="/login" replace state={{ from: location.pathname }} />
-  }
-  if (me.isPending) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-bg">
-        <div className="font-display text-3xl font-bold text-brand">
-          ultiq<span className="text-danger">.</span>
-        </div>
-      </div>
-    )
-  }
-  return <Outlet />
 }

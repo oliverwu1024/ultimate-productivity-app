@@ -67,8 +67,14 @@ export function AppShell({ fallback = null }: { fallback?: ReactNode }) {
   const menuButtonRef = useRef<HTMLButtonElement>(null)
 
   // Close the menu on navigation, on Esc, on an outside click, and when the
-  // layout goes back to one row.
-  useEffect(() => setMenuOpen(false), [location.pathname, collapsed])
+  // layout goes back to one row. Route/layout changes are handled while
+  // rendering (React's "adjust state on prop change"), not in an effect.
+  const closeKey = `${location.pathname}|${collapsed}`
+  const [prevCloseKey, setPrevCloseKey] = useState(closeKey)
+  if (prevCloseKey !== closeKey) {
+    setPrevCloseKey(closeKey)
+    setMenuOpen(false)
+  }
   useEffect(() => {
     if (!menuOpen) return
     menuRef.current?.querySelector<HTMLElement>('a, button, select')?.focus()

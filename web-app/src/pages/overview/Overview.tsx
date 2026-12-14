@@ -13,6 +13,7 @@ import {
   keys, useCalendar, useChecklist, useSessionStats, useSessions, useSleep, useToggleChecklist, useWeeklyInsight,
 } from '@/lib/queries'
 import type { CalendarEvent, SleepRecord } from '@/lib/types'
+import { useNow } from '@/lib/clock'
 
 const ONBOARDING_KEY = 'ultiq_onboarding_dismissed'
 
@@ -24,7 +25,8 @@ function Skeleton({ className }: { className?: string }) {
 export function Overview() {
   const { t, i18n } = useTranslation()
   const qc = useQueryClient()
-  const now = useMemo(() => new Date(), [])
+  const nowMs = useNow()
+  const now = useMemo(() => new Date(nowMs), [nowMs])
   const [guideHidden, setGuideHidden] = useState(() => localStorage.getItem(ONBOARDING_KEY) != null)
 
   const weekday = new Intl.DateTimeFormat(i18n.language, { weekday: 'long' }).format(now)

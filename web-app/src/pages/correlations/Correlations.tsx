@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import clsx from 'clsx'
 import { Tile } from '@/components/Tile'
@@ -7,6 +7,7 @@ import { sleepMinutes } from '@/lib/sleep'
 import { interpretR, linearFit, pearson, type Pair } from '@/lib/stats'
 import { useSessions, useSleep } from '@/lib/queries'
 import type { ProductivitySession, SleepRecord } from '@/lib/types'
+import { useToday } from '@/lib/clock'
 
 const RANGES = [
   { key: 'common.range_month', days: 30 },
@@ -45,7 +46,7 @@ function pairs(sleep: SleepRecord[], focus: Map<string, number>, value: (r: Slee
 
 export function Correlations() {
   const { t } = useTranslation()
-  const today = useMemo(() => new Date(new Date().setHours(0, 0, 0, 0)), [])
+  const today = useToday()
   const [rangeIdx, setRangeIdx] = useState(1)
   const start = addDays(today, -(RANGES[rangeIdx].days - 1))
   const sleep = useSleep(start, today)
