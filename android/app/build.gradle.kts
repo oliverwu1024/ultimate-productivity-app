@@ -1,8 +1,8 @@
 import java.util.Properties
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
     id("com.google.devtools.ksp")
     // §9.8 — Generates the Firebase init resources from google-services.json.
@@ -17,7 +17,10 @@ val keystoreProps = Properties().apply {
 
 android {
     namespace = "com.ultiq.app"
-    compileSdk = 36
+    // Compose 1.13 / material3 1.5 require compile SDK 37.1 (a minor SDK release).
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         applicationId = "com.ultiq.app"
@@ -74,13 +77,11 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = "17"
-    }
 
     buildFeatures {
         compose = true
         buildConfig = true
+        resValues = true
     }
 
     lint {
@@ -102,7 +103,7 @@ android {
 
 dependencies {
     // Compose BOM
-    val composeBom = platform("androidx.compose:compose-bom:2026.06.01")
+    val composeBom = platform("androidx.compose:compose-bom:2026.12.00")
     implementation(composeBom)
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
@@ -112,7 +113,7 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-tooling")
 
     // Core
-    implementation("androidx.core:core-ktx:1.18.0")
+    implementation("androidx.core:core-ktx:1.19.1")
     implementation("androidx.activity:activity-compose:1.13.0")
     // §13 (i18n) — AppCompatDelegate.setApplicationLocales powers the in-app
     // language picker (per-app locales, backported below API 33). The three
@@ -132,9 +133,9 @@ dependencies {
     implementation("com.squareup.retrofit2:converter-gson:2.11.0")
 
     // OkHttp
-    implementation("com.squareup.okhttp3:okhttp:5.4.0")
-    implementation("com.squareup.okhttp3:logging-interceptor:5.4.0")
-    implementation("com.squareup.okhttp3:okhttp-sse:5.4.0")
+    implementation("com.squareup.okhttp3:okhttp:5.5.1")
+    implementation("com.squareup.okhttp3:logging-interceptor:5.5.1")
+    implementation("com.squareup.okhttp3:okhttp-sse:5.5.1")
 
     // DataStore (still used by other prefs; auth tokens moved to EncryptedSharedPreferences)
     implementation("androidx.datastore:datastore-preferences:1.1.1")
@@ -149,9 +150,9 @@ dependencies {
     implementation("androidx.sqlite:sqlite:2.7.0")
 
     // Lifecycle / ViewModel
-    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.10.0")
-    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.10.0")
-    implementation("androidx.lifecycle:lifecycle-process:2.10.0")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.11.1")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.1")
+    implementation("androidx.lifecycle:lifecycle-process:2.11.1")
 
     // Coroutines
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
@@ -160,7 +161,7 @@ dependencies {
     implementation("androidx.work:work-runtime-ktx:2.12.0")
 
     // Vico charting
-    implementation("com.patrykandpatrick.vico:compose-m3:2.0.3")
+    implementation("com.patrykandpatrick.vico:compose-m3:2.5.2")
 
     // CameraX — used by Phase 8 §8.9 photo dismiss mission.
     val cameraX = "1.6.1"
@@ -199,4 +200,10 @@ dependencies {
     implementation("com.google.mediapipe:tasks-vision:0.10.35")
 
     testImplementation("junit:junit:4.13.2")
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_17)
+    }
 }

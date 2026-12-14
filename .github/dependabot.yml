@@ -22,52 +22,14 @@ updates:
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 5
-    # vico compose-m3 is pinned at 2.0.0-beta.3. Two reasons to hold: (1) 3.x is
-    # a charting-API rewrite (SleepChart.kt — core.* package + builders renamed);
-    # (2) even the 2.5.x MINORS now require compileSdk 37 + AGP 9.1 (they fail
-    # checkDebugAarMetadata on AGP 8). Ignore minor+major until the AGP 9
-    # migration; delete this entry then. Patch within 2.0.x still flows.
+    # AGP 9 migration done (#485): the compileSdk-37 / AGP-9.1 wall is gone, so
+    # lifecycle, core, compose-bom, okhttp, Kotlin, KSP and the Gradle wrapper
+    # all flow again. Kotlin and the Compose compiler plugin share a version,
+    # and Dependabot opens them as separate PRs: merge them together.
     ignore:
+      # vico 3.x is a charting-API rewrite (SleepChart.kt: core.* package and
+      # builders renamed). Stay on 2.x until that port is done as its own task.
       - dependency-name: "com.patrykandpatrick.vico:compose-m3"
-        update-types: ["version-update:semver-minor", "version-update:semver-major"]
-      # Kotlin, KSP and AGP move as one toolchain. Held at the 2.2.x line until
-      # the deliberate AGP 9 / Kotlin 2.3 migration (2.3+ needs newer KSP + AGP
-      # than the plugin ecosystem currently ships). Bumped as its own task, not
-      # via Dependabot — delete these two entries when starting that migration.
-      # Patch bumps within 2.2.x still flow.
-      - dependency-name: "org.jetbrains.kotlin.android"
-        update-types: ["version-update:semver-minor", "version-update:semver-major"]
-      - dependency-name: "com.google.devtools.ksp"
-        update-types: ["version-update:semver-minor", "version-update:semver-major"]
-      # The Compose compiler plugin is versioned with Kotlin itself, and AGP 9
-      # is the migration these all wait on. Both fail CI on the pinned toolchain.
-      - dependency-name: "org.jetbrains.kotlin.plugin.compose"
-        update-types: ["version-update:semver-minor", "version-update:semver-major"]
-      - dependency-name: "com.android.application"
-        update-types: ["version-update:semver-major"]
-      # androidx.lifecycle 2.11+ requires compileSdk 37 + AGP 9.1 (its AAR
-      # metadata fails checkDebugAarMetadata on AGP 8) — the same AGP-9 wall as
-      # the Kotlin/KSP toolchain above. Hold all lifecycle artifacts at 2.10.x
-      # until the AGP 9 migration; lift alongside the toolchain bump.
-      - dependency-name: "androidx.lifecycle:*"
-        update-types: ["version-update:semver-minor", "version-update:semver-major"]
-      # androidx.core 1.19+ also requires compileSdk 37 + AGP 9.1 (same wall).
-      # Hold core/core-ktx at 1.18.x until the AGP 9 migration.
-      - dependency-name: "androidx.core:*"
-        update-types: ["version-update:semver-minor", "version-update:semver-major"]
-      # The Compose BOM past 2026.06 pulls Compose 1.13 / material3 1.5, which
-      # require compileSdk 37 + AGP 9.1 (same wall). Hold until the AGP 9 migration.
-      - dependency-name: "androidx.compose:compose-bom"
-        update-types: ["version-update:semver-minor", "version-update:semver-major"]
-      # OkHttp 5.5 also fails on the AGP 8 toolchain. Patches within 5.4.x flow.
-      - dependency-name: "com.squareup.okhttp3:*"
-        update-types: ["version-update:semver-minor", "version-update:semver-major"]
-      # The Gradle wrapper: 9.x is incompatible with AGP 8.x (AGP relies on a
-      # Gradle internal API removed in Gradle 9.6.0). Hold on 8.x until the AGP 9
-      # migration. Dependabot has named the wrapper both ways, so pin both.
-      - dependency-name: "gradle-wrapper"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "gradle"
         update-types: ["version-update:semver-major"]
       # MediaPipe ships TWO version lines: 0.10.x is the current semver line;
       # 0.2023xxxx / 0.2024xxxx are an OLDER date-string line (e.g. 0.20230731 =
