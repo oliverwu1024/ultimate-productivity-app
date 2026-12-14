@@ -1,6 +1,6 @@
 {
-  "versionCode": 154,
-  "versionName": "2.23.1",
-  "url": "https://ultiqapp.com/ultiq.2.23.1.apk",
-  "releaseNotes": "Sleep sound clips no longer auto-play the next clip when one finishes. The Mission photos button now sits above your alarms. Plus library updates."
+  "versionCode": 155,
+  "versionName": "2.23.2",
+  "url": "https://ultiqapp.com/ultiq.2.23.2.apk",
+  "releaseNotes": "If an account is suspended, signing in now says so clearly. Plus small behind-the-scenes improvements."
 }
