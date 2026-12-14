@@ -138,7 +138,7 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp-sse:5.5.1")
 
     // DataStore (still used by other prefs; auth tokens moved to EncryptedSharedPreferences)
-    implementation("androidx.datastore:datastore-preferences:1.1.1")
+    implementation("androidx.datastore:datastore-preferences:1.3.0")
 
     // Auth tokens + DB passphrase: Tink AEAD, keyset wrapped by an Android
     // Keystore key (util/secure/SecureStore.kt).
@@ -150,7 +150,7 @@ dependencies {
     // SQLCipher: encrypts the entire Room DB file at rest. Passphrase is stored
     // in SecureStore (Keystore-rooted), so it never lives in
     // plaintext on disk.
-    implementation("net.zetetic:sqlcipher-android:4.20.0")
+    implementation("net.zetetic:sqlcipher-android:4.21.0")
     implementation("androidx.sqlite:sqlite:2.7.0")
 
     // Lifecycle / ViewModel
@@ -168,7 +168,7 @@ dependencies {
     implementation("com.patrykandpatrick.vico:compose-m3:2.5.2")
 
     // CameraX — used by Phase 8 §8.9 photo dismiss mission.
-    val cameraX = "1.6.1"
+    val cameraX = "1.7.0"
     implementation("androidx.camera:camera-core:$cameraX")
     implementation("androidx.camera:camera-camera2:$cameraX")
     implementation("androidx.camera:camera-lifecycle:$cameraX")
