@@ -8,8 +8,8 @@ use crate::config::AppState;
 use crate::error::AppError;
 use crate::middleware::auth::Claims;
 use crate::models::sleep_audio::{
-    AttachClipRequest, BatchCreateSleepAudioEvents, ClipPlaybackUrlResponse,
-    ClipUploadUrlResponse, CreateSleepAudioEvent, SleepAudioEvent, SleepAudioEventResponse,
+    AttachClipRequest, BatchCreateSleepAudioEvents, ClipPlaybackUrlResponse, ClipUploadUrlResponse,
+    CreateSleepAudioEvent, SleepAudioEvent, SleepAudioEventResponse,
 };
 use crate::sleep_audio_clips::{CLIP_CONTENT_TYPE, MAX_CLIP_BYTES};
 
@@ -95,13 +95,12 @@ async fn owns_sleep_record(
     user_id: Uuid,
     sleep_record_id: Uuid,
 ) -> Result<(), AppError> {
-    let owns: Option<(Uuid,)> = sqlx::query_as(
-        "SELECT id FROM sleep_records WHERE id = $1 AND user_id = $2",
-    )
-    .bind(sleep_record_id)
-    .bind(user_id)
-    .fetch_optional(pool)
-    .await?;
+    let owns: Option<(Uuid,)> =
+        sqlx::query_as("SELECT id FROM sleep_records WHERE id = $1 AND user_id = $2")
+            .bind(sleep_record_id)
+            .bind(user_id)
+            .fetch_optional(pool)
+            .await?;
     if owns.is_none() {
         // §v2.16.3-debug — Log what the client tried to upload to so we
         // can cross-reference with /sleep create traces. The pair
@@ -235,10 +234,12 @@ async fn clip_upload_url(
     let user_id = parse_user_id(&claims)?;
     require_pro_tier(&state.pool, user_id).await?;
 
-    let store = state
-        .sleep_audio_clips
-        .as_ref()
-        .ok_or_else(|| AppError::new(StatusCode::SERVICE_UNAVAILABLE, "Clip storage not configured"))?;
+    let store = state.sleep_audio_clips.as_ref().ok_or_else(|| {
+        AppError::new(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "Clip storage not configured",
+        )
+    })?;
 
     let event = fetch_owned_event(&state.pool, user_id, input.event_id).await?;
     if event.clip_s3_key.is_some() {
@@ -249,10 +250,10 @@ async fn clip_upload_url(
     }
 
     let key = store.new_clip_key(user_id);
-    let put_url = store
-        .presign_put(&key)
-        .await
-        .map_err(|_| AppError::new(StatusCode::BAD_GATEWAY, "Failed to presign upload URL"))?;
+    let put_url = store.presign_put(&key).await.map_err(|e| {
+        tracing::error!("presign upload URL failed: {e:?}");
+        AppError::new(StatusCode::BAD_GATEWAY, "Failed to presign upload URL")
+    })?;
 
     Ok(Json(ClipUploadUrlResponse {
         put_url,
@@ -340,10 +341,12 @@ async fn clip_playback_url(
     let user_id = parse_user_id(&claims)?;
     require_pro_tier(&state.pool, user_id).await?;
 
-    let store = state
-        .sleep_audio_clips
-        .as_ref()
-        .ok_or_else(|| AppError::new(StatusCode::SERVICE_UNAVAILABLE, "Clip storage not configured"))?;
+    let store = state.sleep_audio_clips.as_ref().ok_or_else(|| {
+        AppError::new(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "Clip storage not configured",
+        )
+    })?;
 
     let event = fetch_owned_event(&state.pool, user_id, event_id).await?;
     let key = event
@@ -351,10 +354,10 @@ async fn clip_playback_url(
         .as_ref()
         .ok_or_else(|| AppError::new(StatusCode::NOT_FOUND, "Event has no clip"))?;
 
-    let get_url = store
-        .presign_get(key)
-        .await
-        .map_err(|_| AppError::new(StatusCode::BAD_GATEWAY, "Failed to presign playback URL"))?;
+    let get_url = store.presign_get(key).await.map_err(|e| {
+        tracing::error!("presign playback URL failed: {e:?}");
+        AppError::new(StatusCode::BAD_GATEWAY, "Failed to presign playback URL")
+    })?;
 
     Ok(Json(ClipPlaybackUrlResponse {
         get_url,
@@ -383,10 +386,12 @@ async fn clip_bytes(
     tracing::info!(target: "sleep-audio", "clip-bytes start: user={user_id} event={event_id}");
     require_pro_tier(&state.pool, user_id).await?;
 
-    let store = state
-        .sleep_audio_clips
-        .as_ref()
-        .ok_or_else(|| AppError::new(StatusCode::SERVICE_UNAVAILABLE, "Clip storage not configured"))?;
+    let store = state.sleep_audio_clips.as_ref().ok_or_else(|| {
+        AppError::new(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "Clip storage not configured",
+        )
+    })?;
 
     let event = fetch_owned_event(&state.pool, user_id, event_id).await?;
     let key = event
@@ -395,13 +400,10 @@ async fn clip_bytes(
         .ok_or_else(|| AppError::new(StatusCode::NOT_FOUND, "Event has no clip"))?;
     tracing::info!(target: "sleep-audio", "clip-bytes fetching s3 key={key}");
 
-    let bytes = store
-        .get_bytes(key)
-        .await
-        .map_err(|e| {
-            tracing::warn!(target: "sleep-audio", "clip-bytes fetch failed for {key}: {e}");
-            AppError::new(StatusCode::BAD_GATEWAY, "Couldn't fetch clip")
-        })?;
+    let bytes = store.get_bytes(key).await.map_err(|e| {
+        tracing::warn!(target: "sleep-audio", "clip-bytes fetch failed for {key}: {e}");
+        AppError::new(StatusCode::BAD_GATEWAY, "Couldn't fetch clip")
+    })?;
     tracing::info!(target: "sleep-audio", "clip-bytes returning {} bytes for event={event_id}", bytes.len());
 
     // §10.x-fix (v2.14.5) — Construct the response explicitly with
@@ -438,10 +440,12 @@ async fn delete_clip(
     let user_id = parse_user_id(&claims)?;
     require_pro_tier(&state.pool, user_id).await?;
 
-    let store = state
-        .sleep_audio_clips
-        .as_ref()
-        .ok_or_else(|| AppError::new(StatusCode::SERVICE_UNAVAILABLE, "Clip storage not configured"))?;
+    let store = state.sleep_audio_clips.as_ref().ok_or_else(|| {
+        AppError::new(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "Clip storage not configured",
+        )
+    })?;
 
     let event = fetch_owned_event(&state.pool, user_id, event_id).await?;
     let Some(key) = event.clip_s3_key.as_ref() else {

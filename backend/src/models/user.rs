@@ -21,9 +21,9 @@ pub struct User {
     pub timezone: String,
     pub email_verified: bool,
     pub is_pro: bool,
-    /// §16 — base32 TOTP seed. Populated when the user calls /auth/2fa/setup
-    /// but only trusted once `totp_enabled` flips to true via /confirm.
-    pub totp_secret_b32: Option<String>,
+    // The base32 TOTP seed (`totp_secret_b32`) is deliberately NOT a field:
+    // `User` derives Debug, and the 2FA routes read the seed with their own
+    // narrow queries. `SELECT *` into this struct ignores the extra column.
     pub totp_enabled: bool,
 }
 

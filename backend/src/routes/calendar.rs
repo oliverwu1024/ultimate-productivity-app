@@ -183,11 +183,11 @@ async fn list(
             params
                 .category
                 .as_ref()
-                .map_or(true, |c| e.category.as_str() == c)
+                .is_none_or(|c| e.category.as_str() == c)
                 && params
                     .priority
                     .as_ref()
-                    .map_or(true, |p| e.priority.as_str() == p)
+                    .is_none_or(|p| e.priority.as_str() == p)
         })
         .collect();
 

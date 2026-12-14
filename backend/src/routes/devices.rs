@@ -28,8 +28,7 @@ const ALLOWED_PLATFORMS: [&str; 3] = ["android", "ios", "web"];
 const MAX_TOKEN_CHARS: usize = 1024;
 
 pub fn router() -> Router<AppState> {
-    Router::new()
-        .route("/devices/register", post(register).delete(unregister))
+    Router::new().route("/devices/register", post(register).delete(unregister))
 }
 
 fn parse_user_id(claims: &Claims) -> Result<Uuid, AppError> {

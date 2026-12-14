@@ -83,9 +83,11 @@ async fn sync_events(
             }
             // Lagged: client fell behind. Send a typed marker so it can resync,
             // rather than silently dropping the tick.
-            Err(tokio_stream::wrappers::errors::BroadcastStreamRecvError::Lagged(_)) => Some(Ok(
-                Event::default().event("lagged").data("{\"resync\":true}"),
-            )),
+            Err(tokio_stream::wrappers::errors::BroadcastStreamRecvError::Lagged(_)) => {
+                Some(Ok(Event::default()
+                    .event("lagged")
+                    .data("{\"resync\":true}")))
+            }
         }
     });
 

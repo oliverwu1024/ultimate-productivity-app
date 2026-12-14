@@ -12,8 +12,8 @@ pub mod sleep_audio;
 pub mod sync;
 pub mod validation;
 
-use axum::{routing::get, Router};
 use crate::config::AppState;
+use axum::{routing::get, Router};
 
 async fn health() -> &'static str {
     "ok"

@@ -42,8 +42,7 @@ impl Config {
             jwt_secret: env::var("JWT_SECRET").expect("JWT_SECRET must be set"),
             from_address: env::var("FROM_ADDRESS")
                 .unwrap_or_else(|_| "no-reply@mail.ultiqapp.com".to_string()),
-            reply_to: env::var("REPLY_TO")
-                .unwrap_or_else(|_| "support@ultiqapp.com".to_string()),
+            reply_to: env::var("REPLY_TO").unwrap_or_else(|_| "support@ultiqapp.com".to_string()),
             resend_api_key: env::var("RESEND_API_KEY").expect("RESEND_API_KEY must be set"),
             allowed_origins: origins,
             reset_link_base: env::var("RESET_LINK_BASE")

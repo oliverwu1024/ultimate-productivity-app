@@ -12,7 +12,10 @@ pub struct EmailClient {
 
 impl EmailClient {
     pub fn new(api_key: String) -> Self {
-        Self { http: Client::new(), api_key }
+        Self {
+            http: Client::new(),
+            api_key,
+        }
     }
 
     pub async fn send(

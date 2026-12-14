@@ -219,7 +219,7 @@ impl AiClient {
     /// never call `tracing::info!` directly with prompt content.
     pub fn sampled_log(&self, label: &str, snippet: &str) {
         let n = self.log_counter.fetch_add(1, Ordering::Relaxed);
-        if n % LOG_SAMPLE_EVERY != 0 {
+        if !n.is_multiple_of(LOG_SAMPLE_EVERY) {
             return;
         }
         let truncated: String = snippet.chars().take(LOG_TRUNCATE_CHARS).collect();

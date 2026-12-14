@@ -1,3 +1,7 @@
+// sqlx row tuples (`query_as::<_, (A, B, C, ...)>`) trip type_complexity;
+// they're read once, right where they're declared, so a named type adds nothing.
+#![allow(clippy::type_complexity)]
+
 mod ai;
 mod config;
 mod db;
@@ -65,7 +69,10 @@ async fn main() {
         .execute(&pool)
         .await;
 
-    sqlx::migrate!("src/migrations").run(&pool).await.expect("Failed to run migrations");
+    sqlx::migrate!("src/migrations")
+        .run(&pool)
+        .await
+        .expect("Failed to run migrations");
 
     let email = EmailClient::new(config.resend_api_key.clone());
     let events = EventBus::new();
@@ -76,8 +83,12 @@ async fn main() {
     // crashing, and the rest of the sleep-audio pipeline keeps working.
     let sleep_audio_clips = sleep_audio_clips::SleepAudioClipStore::try_new().await;
     match &sleep_audio_clips {
-        Some(s) => tracing::info!(target: "sleep-audio", "S3 clip store initialised (bucket={})", s.bucket()),
-        None => tracing::info!(target: "sleep-audio", "SLEEP_AUDIO_S3_BUCKET unset — Pro-tier clip routes will 503"),
+        Some(s) => {
+            tracing::info!(target: "sleep-audio", "S3 clip store initialised (bucket={})", s.bucket())
+        }
+        None => {
+            tracing::info!(target: "sleep-audio", "SLEEP_AUDIO_S3_BUCKET unset — Pro-tier clip routes will 503")
+        }
     }
     // §9.8 — FCM client. Returns None when GOOGLE_APPLICATION_CREDENTIALS
     // is unset or the file is unreadable (e.g. fresh dev / CI). The backend
@@ -211,7 +222,16 @@ async fn main() {
             .expect("valid governor config"),
     );
 
-    let state = AppState { pool, config, email, events, tickets, ai, fcm, sleep_audio_clips };
+    let state = AppState {
+        pool,
+        config,
+        email,
+        events,
+        tickets,
+        ai,
+        fcm,
+        sleep_audio_clips,
+    };
 
     // §9.8 Phase C — daily anomaly scan. No-op unless
     // ANOMALY_SCHEDULER_ENABLED=true at task launch.
@@ -222,18 +242,22 @@ async fn main() {
     // points at a deleted object. On by default; CLIP_JANITOR_ENABLED=false off.
     scheduler::spawn_clip_janitor(state.clone());
 
-    let auth_routes = routes::auth_routes()
-        .layer(GovernorLayer { config: auth_governor });
-    let other_routes = routes::other_routes()
-        .layer(GovernorLayer { config: global_governor });
+    let auth_routes = routes::auth_routes().layer(GovernorLayer {
+        config: auth_governor,
+    });
+    let other_routes = routes::other_routes().layer(GovernorLayer {
+        config: global_governor,
+    });
     // AI sits behind its own governor — strictly tighter than the global
     // bucket because each request burns Bedrock dollars and quota.
-    let ai_routes = routes::ai_routes()
-        .layer(GovernorLayer { config: ai_governor });
+    let ai_routes = routes::ai_routes().layer(GovernorLayer {
+        config: ai_governor,
+    });
     // Admin routes sit behind their own governor — limits the blast
     // radius of a leaked admin JWT (enumeration, test-push spam, etc.).
-    let admin_routes = routes::admin_routes()
-        .layer(GovernorLayer { config: admin_governor });
+    let admin_routes = routes::admin_routes().layer(GovernorLayer {
+        config: admin_governor,
+    });
     // `/health` is mounted outside both governors. ALB probes must never
     // be rate-limited — a burst from real traffic depleting the bucket
     // would otherwise 429 the next probe and make ECS kill the task.

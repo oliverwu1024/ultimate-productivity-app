@@ -11,8 +11,8 @@ use crate::config::{AppState, JWT_AUDIENCE, JWT_ISSUER};
 use crate::error::AppError;
 use crate::middleware::auth::Claims;
 use crate::models::user::{
-    AuthResponse, ChangePassword, CreateUser, ForgotPassword, LoginUser, ResetPassword,
-    TotpCode, TotpSetupResponse, UpdateProfile, User, UserResponse, VerifyEmail,
+    AuthResponse, ChangePassword, CreateUser, ForgotPassword, LoginUser, ResetPassword, TotpCode,
+    TotpSetupResponse, UpdateProfile, User, UserResponse, VerifyEmail,
 };
 
 use argon2::{
@@ -52,10 +52,7 @@ fn looks_like_email(email: &str) -> bool {
     };
     let (local, rest) = email.split_at(at);
     let domain = &rest[1..];
-    !local.is_empty()
-        && !domain.is_empty()
-        && domain.contains('.')
-        && !email.contains(' ')
+    !local.is_empty() && !domain.is_empty() && domain.contains('.') && !email.contains(' ')
 }
 
 pub fn router() -> Router<AppState> {
@@ -202,9 +199,7 @@ fn rehash_if_outdated(parsed: &PasswordHash, password: &[u8]) -> Option<String> 
     let stored_m = parsed.params.get_decimal("m")?;
     let stored_t = parsed.params.get_decimal("t")?;
     let stored_p = parsed.params.get_decimal("p")?;
-    if stored_m as u32 == current.m_cost()
-        && stored_t as u32 == current.t_cost()
-        && stored_p as u32 == current.p_cost()
+    if stored_m == current.m_cost() && stored_t == current.t_cost() && stored_p == current.p_cost()
     {
         return None;
     }
@@ -213,10 +208,7 @@ fn rehash_if_outdated(parsed: &PasswordHash, password: &[u8]) -> Option<String> 
     Some(new_hash.to_string())
 }
 
-async fn me(
-    State(state): State<AppState>,
-    claims: Claims,
-) -> Result<Json<UserResponse>, AppError> {
+async fn me(State(state): State<AppState>, claims: Claims) -> Result<Json<UserResponse>, AppError> {
     let user_id = parse_user_id(&claims)?;
 
     let user = sqlx::query_as::<_, User>("SELECT * FROM users WHERE id = $1")
@@ -307,20 +299,22 @@ async fn reset_account(
     // Order matters only for tables without CASCADE on each other.
     let mut tx = state.pool.begin().await?;
     sqlx::query("DELETE FROM phone_pickups WHERE user_id = $1")
-        .bind(user_id).execute(&mut *tx).await?;
+        .bind(user_id)
+        .execute(&mut *tx)
+        .await?;
     sqlx::query("DELETE FROM productivity_sessions WHERE user_id = $1")
-        .bind(user_id).execute(&mut *tx).await?;
+        .bind(user_id)
+        .execute(&mut *tx)
+        .await?;
     // §v2.16.1 — Audit each sleep_record id being wiped via account
     // reset, so the v2.16.1 403-self-heal investigation has a record
     // of mass deletions too (not just per-id DELETEs via the sleep
     // route). Logged BEFORE the DELETE so we capture the ids even if
     // the transaction rolls back.
-    let sleep_ids: Vec<(Uuid,)> = sqlx::query_as(
-        "SELECT id FROM sleep_records WHERE user_id = $1",
-    )
-    .bind(user_id)
-    .fetch_all(&mut *tx)
-    .await?;
+    let sleep_ids: Vec<(Uuid,)> = sqlx::query_as("SELECT id FROM sleep_records WHERE user_id = $1")
+        .bind(user_id)
+        .fetch_all(&mut *tx)
+        .await?;
     for (rid,) in &sleep_ids {
         tracing::info!(
             target: "sleep-audit",
@@ -331,11 +325,17 @@ async fn reset_account(
         );
     }
     sqlx::query("DELETE FROM sleep_records WHERE user_id = $1")
-        .bind(user_id).execute(&mut *tx).await?;
+        .bind(user_id)
+        .execute(&mut *tx)
+        .await?;
     sqlx::query("DELETE FROM calendar_events WHERE user_id = $1")
-        .bind(user_id).execute(&mut *tx).await?;
+        .bind(user_id)
+        .execute(&mut *tx)
+        .await?;
     sqlx::query("DELETE FROM checklist_items WHERE user_id = $1")
-        .bind(user_id).execute(&mut *tx).await?;
+        .bind(user_id)
+        .execute(&mut *tx)
+        .await?;
     tx.commit().await?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -391,7 +391,10 @@ async fn change_password(
     .await?;
 
     let token = create_token(&updated.id, updated.token_version, &state.config.jwt_secret)?;
-    Ok(Json(AuthResponse { token, user: updated.into() }))
+    Ok(Json(AuthResponse {
+        token,
+        user: updated.into(),
+    }))
 }
 
 async fn forgot_password(
@@ -475,9 +478,7 @@ async fn reset_password(
     let salt = SaltString::generate(&mut OsRng);
     let new_hash = argon2_hasher()
         .hash_password(input.new_password.as_bytes(), &salt)
-        .map_err(|_| {
-            AppError::new(StatusCode::INTERNAL_SERVER_ERROR, "Failed to hash password")
-        })?
+        .map_err(|_| AppError::new(StatusCode::INTERNAL_SERVER_ERROR, "Failed to hash password"))?
         .to_string();
 
     let mut tx = state.pool.begin().await?;
@@ -522,7 +523,12 @@ async fn verify_email(
     Json(input): Json<VerifyEmail>,
 ) -> Result<StatusCode, AppError> {
     let token_hash = sha256_hex(&input.token);
-    let invalid = || AppError::new(StatusCode::BAD_REQUEST, "Invalid or expired verification link");
+    let invalid = || {
+        AppError::new(
+            StatusCode::BAD_REQUEST,
+            "Invalid or expired verification link",
+        )
+    };
 
     // Same constant-time-compare pattern as the password reset flow — pull
     // a bounded set of unused tokens and compare in app code so the DB
@@ -664,12 +670,22 @@ fn validate_password_strength(password: &str) -> Result<(), AppError> {
     let has_upper = password.chars().any(|c| c.is_ascii_uppercase());
     let has_lower = password.chars().any(|c| c.is_ascii_lowercase());
     let has_digit = password.chars().any(|c| c.is_ascii_digit());
-    let has_special = password.chars().any(|c| !c.is_ascii_alphanumeric() && !c.is_whitespace());
+    let has_special = password
+        .chars()
+        .any(|c| !c.is_ascii_alphanumeric() && !c.is_whitespace());
     let mut missing: Vec<&str> = Vec::new();
-    if !has_upper { missing.push("uppercase letter"); }
-    if !has_lower { missing.push("lowercase letter"); }
-    if !has_digit { missing.push("digit"); }
-    if !has_special { missing.push("special character"); }
+    if !has_upper {
+        missing.push("uppercase letter");
+    }
+    if !has_lower {
+        missing.push("lowercase letter");
+    }
+    if !has_digit {
+        missing.push("digit");
+    }
+    if !has_special {
+        missing.push("special character");
+    }
     if !missing.is_empty() {
         return Err(AppError::new(
             StatusCode::BAD_REQUEST,
@@ -734,8 +750,8 @@ async fn totp_confirm(
             .bind(user_id)
             .fetch_optional(&state.pool)
             .await?;
-    let (secret_b32, enabled) = row
-        .ok_or_else(|| AppError::new(StatusCode::UNAUTHORIZED, "User not found"))?;
+    let (secret_b32, enabled) =
+        row.ok_or_else(|| AppError::new(StatusCode::UNAUTHORIZED, "User not found"))?;
 
     if enabled {
         return Err(AppError::new(
@@ -750,7 +766,10 @@ async fn totp_confirm(
         )
     })?;
     let secret = crate::totp::decode_b32(&secret_b32).ok_or_else(|| {
-        AppError::new(StatusCode::INTERNAL_SERVER_ERROR, "Stored TOTP secret is corrupted")
+        AppError::new(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "Stored TOTP secret is corrupted",
+        )
     })?;
 
     if !crate::totp::verify(&secret, input.code.trim()) {
@@ -778,8 +797,8 @@ async fn totp_disable(
             .bind(user_id)
             .fetch_optional(&state.pool)
             .await?;
-    let (secret_b32, enabled) = row
-        .ok_or_else(|| AppError::new(StatusCode::UNAUTHORIZED, "User not found"))?;
+    let (secret_b32, enabled) =
+        row.ok_or_else(|| AppError::new(StatusCode::UNAUTHORIZED, "User not found"))?;
 
     if !enabled {
         return Err(AppError::new(
@@ -791,7 +810,10 @@ async fn totp_disable(
         .as_deref()
         .and_then(crate::totp::decode_b32)
         .ok_or_else(|| {
-            AppError::new(StatusCode::INTERNAL_SERVER_ERROR, "Stored TOTP secret is corrupted")
+            AppError::new(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "Stored TOTP secret is corrupted",
+            )
         })?;
     if !crate::totp::verify(&secret, input.code.trim()) {
         return Err(AppError::new(
@@ -800,12 +822,10 @@ async fn totp_disable(
         ));
     }
 
-    sqlx::query(
-        "UPDATE users SET totp_enabled = false, totp_secret_b32 = NULL WHERE id = $1",
-    )
-    .bind(user_id)
-    .execute(&state.pool)
-    .await?;
+    sqlx::query("UPDATE users SET totp_enabled = false, totp_secret_b32 = NULL WHERE id = $1")
+        .bind(user_id)
+        .execute(&state.pool)
+        .await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -865,8 +885,12 @@ mod jwt_tests {
     fn issued_token_round_trips() {
         let id = Uuid::new_v4();
         let token = create_token(&id, 3, "test-secret").expect("token");
-        let data = decode::<Claims>(&token, &DecodingKey::from_secret(b"test-secret").unwrap(), &jwt_validator())
-            .expect("validates");
+        let data = decode::<Claims>(
+            &token,
+            &DecodingKey::from_secret(b"test-secret").unwrap(),
+            &jwt_validator(),
+        )
+        .expect("validates");
         assert_eq!(data.claims.sub, id.to_string());
         assert_eq!(data.claims.tv, 3);
     }
@@ -874,7 +898,12 @@ mod jwt_tests {
     #[test]
     fn wrong_secret_is_rejected() {
         let token = create_token(&Uuid::new_v4(), 1, "right").unwrap();
-        assert!(decode::<Claims>(&token, &DecodingKey::from_secret(b"wrong").unwrap(), &jwt_validator()).is_err());
+        assert!(decode::<Claims>(
+            &token,
+            &DecodingKey::from_secret(b"wrong").unwrap(),
+            &jwt_validator()
+        )
+        .is_err());
     }
 
     #[test]

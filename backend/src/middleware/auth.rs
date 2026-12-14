@@ -36,22 +36,33 @@ pub fn jwt_validator() -> Validation {
 impl FromRequestParts<AppState> for Claims {
     type Rejection = (StatusCode, String);
 
-    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, Self::Rejection> {
+    async fn from_request_parts(
+        parts: &mut Parts,
+        state: &AppState,
+    ) -> Result<Self, Self::Rejection> {
         let auth_header = parts
             .headers
             .get("Authorization")
             .and_then(|v| v.to_str().ok())
-            .ok_or((StatusCode::UNAUTHORIZED, "Missing authorization header".into()))?;
+            .ok_or((
+                StatusCode::UNAUTHORIZED,
+                "Missing authorization header".into(),
+            ))?;
 
-        let token = auth_header
-            .strip_prefix("Bearer ")
-            .ok_or((StatusCode::UNAUTHORIZED, "Invalid authorization format".into()))?;
+        let token = auth_header.strip_prefix("Bearer ").ok_or((
+            StatusCode::UNAUTHORIZED,
+            "Invalid authorization format".into(),
+        ))?;
 
         // jsonwebtoken 12: from_secret is fallible (rejects an empty secret).
-        let key = DecodingKey::from_secret(state.config.jwt_secret.as_bytes())
-            .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "JWT secret misconfigured".into()))?;
+        let key = DecodingKey::from_secret(state.config.jwt_secret.as_bytes()).map_err(|_| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "JWT secret misconfigured".into(),
+            )
+        })?;
         let token_data = decode::<Claims>(token, &key, &jwt_validator())
-        .map_err(|_| (StatusCode::UNAUTHORIZED, "Invalid or expired token".into()))?;
+            .map_err(|_| (StatusCode::UNAUTHORIZED, "Invalid or expired token".into()))?;
 
         // Revocation check: token's `tv` must match the user's current
         // token_version. Out-of-date tokens (issued before a password change
@@ -66,7 +77,12 @@ impl FromRequestParts<AppState> for Claims {
                 .bind(user_id)
                 .fetch_optional(&state.pool)
                 .await
-                .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "auth lookup failed".into()))?;
+                .map_err(|_| {
+                    (
+                        StatusCode::INTERNAL_SERVER_ERROR,
+                        "auth lookup failed".into(),
+                    )
+                })?;
         let current_tv = current_tv
             .ok_or((StatusCode::UNAUTHORIZED, "Invalid or expired token".into()))?
             .0;

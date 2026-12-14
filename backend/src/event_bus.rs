@@ -20,25 +20,37 @@ const CHANNEL_CAPACITY: usize = 64;
 pub enum SyncEvent {
     CalendarCreated(CalendarEvent),
     CalendarUpdated(CalendarEvent),
-    CalendarDeleted { id: Uuid },
+    CalendarDeleted {
+        id: Uuid,
+    },
     ChecklistCreated(ChecklistItem),
     ChecklistUpdated(ChecklistItem),
-    ChecklistDeleted { id: Uuid },
+    ChecklistDeleted {
+        id: Uuid,
+    },
     SleepCreated(SleepRecord),
     SleepUpdated(SleepRecord),
-    SleepDeleted { id: Uuid },
+    SleepDeleted {
+        id: Uuid,
+    },
     SessionCreated(ProductivitySession),
     SessionUpdated(ProductivitySession),
-    SessionDeleted { id: Uuid },
+    SessionDeleted {
+        id: Uuid,
+    },
     AlarmCreated(Alarm),
     AlarmUpdated(Alarm),
-    AlarmDeleted { id: Uuid },
+    AlarmDeleted {
+        id: Uuid,
+    },
     AlarmEventLogged(AlarmEvent),
     /// §10.x-fix (v2.14.2) — Emitted whenever a Pro-tier audio clip is
     /// attached to or deleted from an event. The web dashboard listens for
     /// this on the Sleep page to refetch the per-event list so newly-
     /// uploaded clips show ▶ without requiring a page reload.
-    SleepAudioClipsChanged { sleep_record_id: Uuid },
+    SleepAudioClipsChanged {
+        sleep_record_id: Uuid,
+    },
 }
 
 #[derive(Clone, Default)]

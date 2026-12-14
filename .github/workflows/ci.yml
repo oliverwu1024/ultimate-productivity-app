@@ -103,16 +103,16 @@ jobs:
             backend/target
           key: backend-${{ runner.os }}-cargo-${{ hashFiles('backend/Cargo.lock') }}
           restore-keys: backend-${{ runner.os }}-cargo-
-      # Advisory (known backlog — flip to blocking once triaged; see PR #1 notes).
-      - name: rustfmt (advisory)
-        continue-on-error: true
+      # Hard gates: formatted, lint-clean, compiles against the committed
+      # lockfile, unit tests pass.
+      - name: rustfmt
         run: cargo fmt --all --check
-      - name: clippy (advisory)
-        continue-on-error: true
-        run: cargo clippy --all-targets --all-features -- -D warnings
-      # Hard gate: the crate must compile against the committed lockfile.
+      - name: clippy
+        run: cargo clippy --locked --all-targets --all-features -- -D warnings
       - name: build (--locked)
         run: cargo build --locked
+      - name: unit tests
+        run: cargo test --locked
       - name: cargo audit (advisory)
         continue-on-error: true
         run: |

@@ -23,6 +23,7 @@ use crate::error::AppError;
 ///   - Bedtime Tue 02:00 local  → sleep_day = Monday (it's Monday night)
 ///   - Bedtime Tue 22:00 local  → sleep_day = Tuesday
 ///   - Tue 2 pm nap             → sleep_day = Tuesday
+///
 /// This matches Whoop/Oura semantics. Tuned to 6h so all-nighters and
 /// late nights still bucket to the previous day's night without breaking
 /// daytime naps. The constant is exposed so SQL (`INTERVAL`) and Rust
@@ -58,15 +59,6 @@ pub fn user_today(tz_str: &str) -> NaiveDate {
     Utc::now().with_timezone(&tz).date_naive()
 }
 
-/// "Now" in the user's local timezone, full date+time. Useful when a
-/// caller needs both `today` AND the time-of-day (e.g. weekly aggregation
-/// that wants "this week so far"). Returns a `DateTime<Tz>` rather than
-/// stripping back to a `NaiveDate` so the time portion survives.
-pub fn user_now(tz_str: &str) -> DateTime<Tz> {
-    let tz = parse_tz(tz_str);
-    Utc::now().with_timezone(&tz)
-}
-
 /// Convert a user-local calendar date into the [start, end] UTC instants
 /// covering that day in the user's timezone. Used by SQL filters that
 /// compare `started_at` / `actual_bedtime` (which are TIMESTAMPTZ stored as
@@ -95,7 +87,10 @@ pub fn user_local_day_utc_range(
             Utc.from_utc_datetime(&date.and_hms_opt(23, 59, 59).unwrap())
                 .with_timezone(&tz)
         });
-    (start_local.with_timezone(&Utc), end_local.with_timezone(&Utc))
+    (
+        start_local.with_timezone(&Utc),
+        end_local.with_timezone(&Utc),
+    )
 }
 
 /// §sleep-day — Compute the sleep-day for a given bedtime in the user's
@@ -120,9 +115,7 @@ pub fn sleep_day_start_utc(tz_str: &str, sleep_day: NaiveDate) -> DateTime<Utc> 
         .unwrap();
     tz.from_local_datetime(&local_6am)
         .earliest()
-        .unwrap_or_else(|| {
-            Utc.from_utc_datetime(&local_6am).with_timezone(&tz)
-        })
+        .unwrap_or_else(|| Utc.from_utc_datetime(&local_6am).with_timezone(&tz))
         .with_timezone(&Utc)
 }
 
@@ -141,9 +134,6 @@ pub fn sleep_day_window_utc(
     end_sleep_day_inclusive: NaiveDate,
 ) -> (DateTime<Utc>, DateTime<Utc>) {
     let start = sleep_day_start_utc(tz_str, start_sleep_day);
-    let end_exclusive = sleep_day_start_utc(
-        tz_str,
-        end_sleep_day_inclusive + Duration::days(1),
-    );
+    let end_exclusive = sleep_day_start_utc(tz_str, end_sleep_day_inclusive + Duration::days(1));
     (start, end_exclusive)
 }
