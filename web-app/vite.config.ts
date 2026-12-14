@@ -19,6 +19,10 @@ export default defineConfig({
   },
   server: {
     port: 8082,
+    // Pages are lazy chunks, so by default Vite compiles each one on first
+    // request. Pre-compile them at startup so the first visit to a page in
+    // dev doesn't stall.
+    warmup: { clientFiles: ['./src/main.tsx', './src/pages/**/*.tsx'] },
     // Dev only: the prod API's CORS allowlist is app.ultiqapp.com, so the
     // browser talks to /api on this origin and Vite forwards it server-side.
     proxy: {
