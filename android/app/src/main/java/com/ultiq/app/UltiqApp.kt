@@ -43,6 +43,7 @@ class UltiqApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        com.ultiq.app.data.remote.ClientInfo.init(this)
         NotificationHelper.ensureChannels(this)
         scheduleSyncWork()
         applyReminderSchedules()

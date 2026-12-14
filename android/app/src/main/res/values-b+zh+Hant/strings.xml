@@ -1037,6 +1037,7 @@
     <string name="err_network">無法連線至伺服器，請檢查您的網路連線。</string>
     <string name="err_ai_unreachable">無法連線至 AI 服務，請重試。</string>
     <string name="auth_err_login">登入失敗，請重試。</string>
+    <string name="auth_err_suspended">此帳戶已被停用。</string>
     <string name="auth_err_register">註冊失敗，請重試。</string>
     <string name="auth_err_delete_account">無法刪除帳號，請重試。</string>
     <string name="auth_err_reset_account">無法重設帳號，請重試。</string>

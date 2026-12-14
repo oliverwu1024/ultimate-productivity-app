@@ -105,8 +105,10 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                 // registered the first time they relaunch.
                 fcmTokenSyncer.syncIfLoggedIn()
             } catch (e: HttpException) {
-                if (e.code() == 401) {
-                    // Server says the token is actually invalid → log out.
+                if (e.code() == 401 || e.code() == 403) {
+                    // Server says the token is invalid (401) or the account
+                    // has been suspended (403) → log out; signing back in
+                    // then explains the suspension.
                     tokenManager.clearToken()
                     _uiState.value = _uiState.value.copy(
                         isLoggedIn = false,
@@ -187,7 +189,13 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
-                    error = e.toUserMessage(getApplication(), R.string.auth_err_login),
+                    // 403 on login = an admin suspended this account; the
+                    // server's text is English-only, so use our own string.
+                    error = if (e is HttpException && e.code() == 403) {
+                        getApplication<Application>().getString(R.string.auth_err_suspended)
+                    } else {
+                        e.toUserMessage(getApplication(), R.string.auth_err_login)
+                    },
                 )
             }
         }

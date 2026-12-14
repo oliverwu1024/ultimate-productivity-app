@@ -1127,6 +1127,7 @@
     <string name="err_network">Couldn\'t reach the server. Check your internet connection.</string>
     <string name="err_ai_unreachable">Couldn\'t reach the AI service. Try again.</string>
     <string name="auth_err_login">Login failed. Try again.</string>
+    <string name="auth_err_suspended">This account has been suspended.</string>
     <string name="auth_err_register">Registration failed. Try again.</string>
     <string name="auth_err_delete_account">Couldn\'t delete account. Try again.</string>
     <string name="auth_err_reset_account">Couldn\'t reset account. Try again.</string>
