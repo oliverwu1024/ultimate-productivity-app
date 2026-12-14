@@ -78,8 +78,8 @@ jobs:
         run: cp ci/google-services.stub.json app/google-services.json
       # Hard gate: app must assemble, and Lint must find NO NEW i18n issues beyond
       # the committed lint-baseline.xml (MissingTranslation/StringFormat*/… as errors).
-      - name: assembleDebug + lintDebug
-        run: ./gradlew :app:assembleDebug :app:lintDebug --no-daemon
+      - name: assembleDebug + lintDebug + unit tests
+        run: ./gradlew :app:assembleDebug :app:lintDebug :app:testDebugUnitTest --no-daemon
 
   # ---- Backend (Rust/Axum). sqlx 0.9 uses RUNTIME queries (no query! macro) ⇒
   #      no DATABASE_URL / SQLX_OFFLINE / Postgres service needed. ----
