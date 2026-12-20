@@ -1,6 +1,6 @@
 {
-  "versionCode": 155,
-  "versionName": "2.23.2",
-  "url": "https://ultiqapp.com/ultiq.2.23.2.apk",
-  "releaseNotes": "If an account is suspended, signing in now says so clearly. Plus small behind-the-scenes improvements."
+  "versionCode": 156,
+  "versionName": "2.23.3",
+  "url": "https://ultiqapp.com/ultiq.2.23.3.apk",
+  "releaseNotes": "Leaving the alarm editor with unsaved changes now asks whether to save or discard them. The sleep chart's goal line no longer overlaps the stats when there's no sleep this week."
 }
