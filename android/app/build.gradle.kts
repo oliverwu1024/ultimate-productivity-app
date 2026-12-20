@@ -121,7 +121,7 @@ dependencies {
     implementation("androidx.appcompat:appcompat:1.8.0")
 
     // Navigation
-    implementation("androidx.navigation:navigation-compose:2.9.8")
+    implementation("androidx.navigation:navigation-compose:2.10.2")
 
     // Room
     implementation("androidx.room:room-runtime:2.8.5")
