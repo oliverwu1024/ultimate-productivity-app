@@ -614,6 +614,8 @@
     <!-- Alarm editor -->
     <string name="alarm_new">New alarm</string>
     <string name="alarm_edit">Edit alarm</string>
+    <string name="alarm_unsaved_title">Save changes to this alarm?</string>
+    <string name="alarm_unsaved_body">Saving will turn the alarm on. Discard leaves it as it was.</string>
     <string name="alarm_time">Time</string>
     <string name="alarm_tap_to_change">Tap to change</string>
     <string name="alarm_label">Label (optional)</string>

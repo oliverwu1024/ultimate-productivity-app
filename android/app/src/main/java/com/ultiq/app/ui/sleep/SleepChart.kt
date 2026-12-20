@@ -20,9 +20,11 @@ import com.patrykandpatrick.vico.compose.common.fill
 import com.patrykandpatrick.vico.core.cartesian.axis.HorizontalAxis
 import com.patrykandpatrick.vico.core.cartesian.axis.VerticalAxis
 import com.patrykandpatrick.vico.core.cartesian.data.CartesianChartModelProducer
+import com.patrykandpatrick.vico.core.cartesian.data.CartesianLayerRangeProvider
 import com.patrykandpatrick.vico.core.cartesian.data.columnSeries
 import com.patrykandpatrick.vico.core.cartesian.decoration.HorizontalLine
 import com.patrykandpatrick.vico.core.cartesian.layer.ColumnCartesianLayer
+import com.patrykandpatrick.vico.core.common.data.ExtraStore
 import com.patrykandpatrick.vico.core.common.shape.CorneredShape
 import java.time.Instant
 import java.time.LocalDate
@@ -81,6 +83,17 @@ fun SleepChart(
         ),
     )
 
+    // The y-axis auto-fits the bars only. With no sleep in the last 7 days
+    // every bar is 0, the axis tops out near 0, and the target line (8h)
+    // was drawn above the chart, across the stats row. Always stretch the
+    // axis to at least the target so the line stays inside the chart.
+    val rangeProvider = remember(chartData.targetHours) {
+        object : CartesianLayerRangeProvider {
+            override fun getMaxY(minY: Double, maxY: Double, extraStore: ExtraStore): Double =
+                maxOf(maxY, chartData.targetHours)
+        }
+    }
+
     // §chart-light-mode (v2.13.13) — Vico's default axis-label color comes
     // from its own theme (`vicoTheme.textColor`), which isn't wired to
     // MaterialTheme by default. The fallback color happens to be visible
@@ -113,6 +126,7 @@ fun SleepChart(
                     ),
                 ),
                 mergeMode = { ColumnCartesianLayer.MergeMode.Stacked },
+                rangeProvider = rangeProvider,
             ),
             startAxis = VerticalAxis.rememberStart(label = axisLabel),
             bottomAxis = HorizontalAxis.rememberBottom(
