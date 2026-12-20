@@ -575,6 +575,8 @@
     <!-- Alarm editor -->
     <string name="alarm_new">新建闹钟</string>
     <string name="alarm_edit">编辑闹钟</string>
+    <string name="alarm_unsaved_title">保存对此闹钟的更改？</string>
+    <string name="alarm_unsaved_body">保存后闹钟将开启。放弃则保持原样。</string>
     <string name="alarm_time">时间</string>
     <string name="alarm_tap_to_change">点击更改</string>
     <string name="alarm_label">标签（可选）</string>

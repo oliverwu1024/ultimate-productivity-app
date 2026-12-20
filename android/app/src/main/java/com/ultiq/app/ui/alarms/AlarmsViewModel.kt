@@ -43,13 +43,20 @@ class AlarmsViewModel(application: Application) : AndroidViewModel(application) 
     private val _editing = MutableStateFlow<AlarmEntity?>(null)
     val editing: StateFlow<AlarmEntity?> = _editing
 
+    /** The draft as it was when the editor opened — compared against
+     *  [editing] to decide whether leaving needs a Save/Discard prompt. */
+    private val _editingOriginal = MutableStateFlow<AlarmEntity?>(null)
+    val editingOriginal: StateFlow<AlarmEntity?> = _editingOriginal
+
     fun loadForEdit(id: String?) {
         viewModelScope.launch {
-            _editing.value = if (id == null) {
+            val loaded = if (id == null) {
                 blankDraft()
             } else {
                 repo.getAlarm(id) ?: blankDraft()
             }
+            _editingOriginal.value = loaded
+            _editing.value = loaded
         }
     }
 

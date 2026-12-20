@@ -6,6 +6,7 @@ import android.content.Intent
 import android.media.RingtoneManager
 import android.net.Uri
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -29,6 +30,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -51,6 +53,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -98,13 +101,63 @@ fun AlarmEditScreen(
     // immediately, not only after leaving and re-opening the alarm.
     var photoLibraryVisits by remember { mutableIntStateOf(0) }
     val photoRequiredMsg = stringResource(R.string.photo_required)
+    val original by viewModel.editingOriginal.collectAsState()
+    var showUnsavedDialog by remember { mutableStateOf(false) }
+
+    // Same as the "Set Alarm" button: arm + save. A photo alarm with no
+    // usable photo would silently ring as math — block arming it until one
+    // is chosen. Returns false when blocked so the caller stays put.
+    val armAndSave: () -> Boolean = {
+        val d = draft
+        if (d != null && d.missionKind == "photo" &&
+            !MissionPhotoStore.exists(context, MissionConfig.parsePhoto(d.missionConfigJson).referenceUri)
+        ) {
+            Toast.makeText(context, photoRequiredMsg, Toast.LENGTH_LONG).show()
+            false
+        } else {
+            viewModel.saveWithEnabled(enabled = true, onDone = onBack)
+            true
+        }
+    }
+
+    // Swipe-back / ← used to silently drop edits. If anything changed since
+    // the editor opened (any change at all on a new alarm), ask first:
+    // Save (= Set Alarm, turns it on) / Discard / Keep editing.
+    val isDirty = draft != null && original != null && draft != original
+    val requestLeave = { if (isDirty) showUnsavedDialog = true else onBack() }
+    BackHandler(onBack = requestLeave)
+
+    if (showUnsavedDialog) {
+        AlertDialog(
+            onDismissRequest = { showUnsavedDialog = false },
+            title = { Text(stringResource(R.string.alarm_unsaved_title)) },
+            text = { Text(stringResource(R.string.alarm_unsaved_body)) },
+            confirmButton = {
+                Row {
+                    TextButton(onClick = {
+                        showUnsavedDialog = false
+                        onBack()
+                    }) { Text(stringResource(R.string.action_discard)) }
+                    TextButton(onClick = {
+                        showUnsavedDialog = false
+                        armAndSave()
+                    }) { Text(stringResource(R.string.action_save)) }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showUnsavedDialog = false }) {
+                    Text(stringResource(R.string.calendar_keep_editing))
+                }
+            },
+        )
+    }
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text(if (alarmId == null) stringResource(R.string.alarm_new) else stringResource(R.string.alarm_edit)) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = requestLeave) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back))
                     }
                 },
@@ -135,18 +188,7 @@ fun AlarmEditScreen(
                         modifier = Modifier.weight(1f),
                     ) { Text(stringResource(R.string.action_cancel)) }
                     Button(
-                        onClick = {
-                            // A photo alarm with no usable photo would silently
-                            // ring as math — block arming it until one is chosen.
-                            val d = draft
-                            if (d != null && d.missionKind == "photo" &&
-                                !MissionPhotoStore.exists(context, MissionConfig.parsePhoto(d.missionConfigJson).referenceUri)
-                            ) {
-                                Toast.makeText(context, photoRequiredMsg, Toast.LENGTH_LONG).show()
-                            } else {
-                                viewModel.saveWithEnabled(enabled = true, onDone = onBack)
-                            }
-                        },
+                        onClick = { armAndSave() },
                         enabled = draft != null,
                         modifier = Modifier.weight(1f),
                     ) { Text(stringResource(R.string.sleep_set_alarm)) }
