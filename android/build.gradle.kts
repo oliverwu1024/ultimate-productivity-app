@@ -5,7 +5,7 @@ plugins {
     // AGP uses; keep it equal to the Compose compiler plugin below.
     id("org.jetbrains.kotlin.android") version "2.5.0" apply false
     id("org.jetbrains.kotlin.plugin.compose") version "2.5.0" apply false
-    id("com.google.devtools.ksp") version "2.3.15" apply false
+    id("com.google.devtools.ksp") version "2.3.16" apply false
     // §9.8 — Firebase Cloud Messaging needs the google-services plugin to
     // process `app/google-services.json` at build time (generates the Firebase
     // initializer resources). Declared `apply false` here; applied in app/.
